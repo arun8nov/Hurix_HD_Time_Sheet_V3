@@ -31,17 +31,98 @@ window.google.script.run = {
     this._failure = fn;
     return this;
   },
-  getInitialAppState: function() {
+  getInitialAppData: function() {
     var self = this;
     setTimeout(function() {
       if (self._success) self._success({
-        currentUser: { emp_id: 'HD1001', emp_name: 'Admin User', app_role: 'Admin', team: 'Management' },
-        activeShift: null,
+        authenticated: true,
+        user: { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: 'arun@example.com', app_role: 'Admin', team: 'Annotation', default_shift: 'General' },
+        activeShift: { shift_type: 'General', shift_status: 'OPEN', shift_start_time: '09:00:00', attendance_status: 'Present', total_break_minutes: 60, total_shift_hours: 0 },
         clientMaster: [
           { client_name: 'iMerit', project_name: 'AMBALL' },
           { client_name: 'Hurix', project_name: 'Content QA' }
         ]
       });
+    }, 10);
+  },
+  getActiveUserShiftState: function(empId) {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success({
+        shift_type: 'General',
+        shift_status: 'OPEN',
+        shift_start_time: '09:00:00',
+        attendance_status: 'Present',
+        total_break_minutes: 60,
+        total_shift_hours: 0
+      });
+    }, 10);
+  },
+  clockInUser: function(payload) {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success({
+        success: true,
+        shift_type: payload.shift_type || 'General',
+        shift_status: 'OPEN',
+        shift_start_time: '09:00:00',
+        attendance_status: 'Present',
+        total_break_minutes: 60,
+        total_shift_hours: 0
+      });
+    }, 10);
+  },
+  saveUserTodayShift: function(payload) {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success({
+        success: true,
+        shift_type: payload.shift_type || 'General',
+        shift_status: 'OPEN',
+        shift_start_time: '09:00:00',
+        attendance_status: 'Present',
+        total_break_minutes: 60,
+        total_shift_hours: 0
+      });
+    }, 10);
+  },
+  getClientMasterData: function() {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success([
+        { client_name: 'iMerit', project_name: 'AMBALL' },
+        { client_name: 'Hurix', project_name: 'Content QA' }
+      ]);
+    }, 10);
+  },
+  refreshUserProfile: function(id) {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success({ success: true, user: { emp_id: 'CC1778', is_active: true } });
+    }, 10);
+  },
+  getUserAssignedProjects: function() {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success([]);
+    }, 10);
+  },
+  getUserTodayTasks: function() {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success([]);
+    }, 10);
+  },
+  getMissingTimesheetDates: function(empId) {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success([]);
+    }, 10);
+  },
+  checkMissingTimesheetNotifications: function() {
+    var self = this;
+    setTimeout(function() {
+      if (self._success) self._success({ hasMissing: false });
     }, 10);
   },
   getAdminDashboardData: function(filters) {

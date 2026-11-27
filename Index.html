@@ -158,6 +158,7 @@
       margin-bottom: 1.25rem !important;
       scrollbar-width: thin !important;
     }
+
     .kpi-card-compact {
       flex: 1 1 0% !important;
       min-width: 110px !important;
@@ -173,10 +174,12 @@
       flex-direction: column !important;
       justify-content: space-between !important;
     }
+
     .kpi-card-compact:hover {
       transform: translateY(-2px) !important;
       box-shadow: 0 4px 10px rgba(0, 130, 200, 0.12) !important;
     }
+
     .kpi-card-compact .kpi-label {
       font-size: 0.68rem !important;
       font-weight: 700 !important;
@@ -187,6 +190,7 @@
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
+
     .kpi-card-compact .kpi-value {
       font-size: 1.15rem !important;
       font-weight: 800 !important;
@@ -194,6 +198,7 @@
       margin: 0.15rem 0 !important;
       white-space: nowrap !important;
     }
+
     .kpi-card-compact .kpi-sub {
       font-size: 0.64rem !important;
       color: #64748b !important;
@@ -251,6 +256,73 @@
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
     }
 
+    .btn-hurix:disabled,
+    .btn-hurix.disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .hurix-clockin-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 99999;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .hurix-clockin-overlay.d-none {
+      display: none !important;
+    }
+
+    .hurix-clockin-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+    }
+
+    @keyframes hurixSpinRing {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .hurix-spinner-ring {
+      width: 3rem;
+      height: 3rem;
+      border: 4px solid rgba(0, 130, 200, 0.2);
+      border-top-color: #0082c8;
+      border-radius: 50%;
+      animation: hurixSpinRing 0.75s linear infinite;
+      margin: 0 auto 1rem auto;
+    }
+
+    .hurix-btn-spinner {
+      display: inline-block;
+      width: 0.95rem;
+      height: 0.95rem;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: hurixSpinRing 0.75s linear infinite;
+      vertical-align: -0.15em;
+      margin-right: 0.5rem;
+    }
+
     @media print {
       body * {
         visibility: hidden;
@@ -303,6 +375,18 @@
     <p class="text-muted small">Checking Google SSO Credentials...</p>
   </div>
 
+  <!-- CLOCK-IN PROGRESS OVERLAY (Visible until Google Sheet registration completes) -->
+  <div id="clockInLoadingOverlay" class="hurix-clockin-overlay d-none" role="dialog" aria-modal="true"
+    aria-labelledby="clockInLoaderTitle"
+    style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(15,23,42,0.52);align-items:center;justify-content:center;padding:1rem;">
+    <div class="hurix-clockin-card"
+      style="background:#ffffff;border-radius:16px;padding:1.75rem 2rem;text-align:center;max-width:360px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+      <div class="hurix-spinner-ring" role="status" aria-hidden="true"></div>
+      <h5 id="clockInLoaderTitle" class="fw-bold text-dark mb-1">Clocking In...</h5>
+      <p id="clockInLoaderMsg" class="text-muted small mb-0">Recording check-in in Google Sheet. Please wait...</p>
+    </div>
+  </div>
+
   <!-- LOGIN SCREEN CONTAINER -->
   <div id="loginScreen" class="container min-vh-100 d-flex align-items-center justify-content-center d-none">
     <div class="card card-hurix p-4 p-md-5" style="max-width: 460px; width: 100%;">
@@ -325,12 +409,12 @@
 
       <form onsubmit="handleManualLogin(event)">
         <div class="mb-3">
-          <label class="form-label small fw-bold">Work Email Address</label>
+          <label class="form-label small fw-bold">Work Email or Employee ID</label>
           <div class="input-group">
             <span class="input-group-text bg-light border-end-0"><i
                 class="fa-regular fa-envelope text-muted"></i></span>
-            <input type="email" id="userEmail" class="form-control border-start-0" placeholder="arun.prakash@hurix.ai"
-              required>
+            <input type="text" id="userEmail" class="form-control border-start-0"
+              placeholder="arun.prakash@hurix.ai or CC1778" autocomplete="username" required>
           </div>
         </div>
 
@@ -338,15 +422,20 @@
           <label class="form-label small fw-bold">Password</label>
           <div class="input-group">
             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-lock text-muted"></i></span>
-            <input type="password" id="userPassword" class="form-control border-start-0" placeholder="••••••••"
-              required>
+            <input type="password" id="userPassword" class="form-control border-start-0 border-end-0" placeholder="••••••••"
+              autocomplete="current-password" required>
+            <button type="button" id="togglePasswordBtn" onclick="toggleLoginPasswordVisibility()"
+              class="btn btn-light border border-start-0 text-muted" title="Show / Hide Password" tabindex="-1">
+              <i id="togglePasswordIcon" class="fa-regular fa-eye"></i>
+            </button>
           </div>
         </div>
 
         <div class="mb-4">
           <label class="form-label small fw-bold">Select Today's Shift <span class="text-danger">*</span></label>
           <div class="input-group">
-            <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-business-time text-muted"></i></span>
+            <span class="input-group-text bg-light border-end-0"><i
+                class="fa-solid fa-business-time text-muted"></i></span>
             <select id="userLoginShiftSelect" class="form-select border-start-0" required>
               <option value="General" selected>General Shift (8 hrs)</option>
               <option value="1st">1st Shift (7 hrs)</option>
@@ -426,9 +515,85 @@
     var clientMasterData = [];
     var adminDataCache = null;
     var shiftTimerInterval = null;
+    var clockInSyncPending = false;
+    var manualLoginInitiated = false;
+    var loginInteracted = false;
+    var memoryStorageFallback = {};
+
+    function toggleLoginPasswordVisibility() {
+      var passInput = document.getElementById('userPassword');
+      var icon = document.getElementById('togglePasswordIcon');
+      if (!passInput) return;
+      if (passInput.type === 'password') {
+        passInput.type = 'text';
+        if (icon) icon.className = 'fa-regular fa-eye-slash';
+      } else {
+        passInput.type = 'password';
+        if (icon) icon.className = 'fa-regular fa-eye';
+      }
+    }
+
+    function safeGetStorage(key) {
+      if (memoryStorageFallback[key] !== undefined) return memoryStorageFallback[key];
+      try {
+        if (window.localStorage) {
+          var v = window.localStorage.getItem(key);
+          if (v !== null) return v;
+        }
+      } catch (e) { }
+      try {
+        if (window.sessionStorage) {
+          var sv = window.sessionStorage.getItem(key);
+          if (sv !== null) return sv;
+        }
+      } catch (e2) { }
+      return null;
+    }
+
+    function safeSetStorage(key, val) {
+      memoryStorageFallback[key] = String(val);
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, String(val));
+      } catch (e) { }
+      try {
+        if (window.sessionStorage) window.sessionStorage.setItem(key, String(val));
+      } catch (e2) { }
+    }
+
+    function safeRemoveStorage(key) {
+      delete memoryStorageFallback[key];
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (e) { }
+      try {
+        if (window.sessionStorage) window.sessionStorage.removeItem(key);
+      } catch (e2) { }
+    }
+
+    function getLocalTodayIso(dt) {
+      var d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function formatLocalDateTime(dt) {
+      var d = (dt instanceof Date) ? dt : new Date();
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
 
     // Initialize App on DOM Load
     window.addEventListener('DOMContentLoaded', function () {
+      // Mark form interaction so delayed SSO responses never hijack user input
+      ['userEmail', 'userPassword', 'userLoginShiftSelect'].forEach(function (fid) {
+        var el = document.getElementById(fid);
+        if (el) {
+          el.addEventListener('input', function () { loginInteracted = true; });
+          el.addEventListener('focus', function () { loginInteracted = true; });
+        }
+      });
+
       // Safety fallback: If SSO check takes > 5s, hide loader & show login screen
       setTimeout(function () {
         var loader = document.getElementById('appLoader');
@@ -439,41 +604,62 @@
         }
       }, 5000);
 
-      // Set default filter date in admin panel to today
-      var todayIso = new Date().toISOString().substring(0, 10);
+      // Set default filter date in admin panel to today (local timezone)
+      var todayIso = getLocalTodayIso();
       var adminDateElem = document.getElementById('adminFilterDate');
       if (adminDateElem) adminDateElem.value = todayIso;
 
-      var savedUser = localStorage.getItem('hurix_user');
+      var wasLoggedOut = (safeGetStorage('hurix_logged_out') === '1');
+      var savedUser = (!wasLoggedOut) ? safeGetStorage('hurix_user') : null;
       if (savedUser) {
         try {
-          currentUser = JSON.parse(savedUser);
-          hideLoader();
-          loadDashboard(currentUser);
+          var parsedUser = JSON.parse(savedUser);
+          if (parsedUser && (parsedUser.emp_id || parsedUser.email)) {
+            currentUser = parsedUser;
+            hideLoader();
+            loadDashboard(currentUser);
 
-          // Re-verify and refresh user profile live from User_Master in Google Sheet
-          if (typeof google !== 'undefined' && google.script && google.script.run) {
-            google.script.run
-              .withSuccessHandler(function (res) {
-                if (res && res.success && res.user) {
-                  currentUser = res.user;
-                  localStorage.setItem('hurix_user', JSON.stringify(currentUser));
-                  loadDashboard(currentUser);
-                } else if (res && (res.inactive || res.notFound || !res.success)) {
-                  localStorage.removeItem('hurix_user');
-                  alert(res && res.message ? res.message : 'Your user account has been removed or deactivated. Access revoked.');
-                  location.reload();
-                }
-              })
-              .withFailureHandler(function (err) {
-                console.warn('Profile refresh error:', err);
-              })
-              .refreshUserProfile(currentUser.email || currentUser.emp_id);
+            // Re-verify and refresh user profile live from User_Master in Google Sheet
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+              google.script.run
+                .withSuccessHandler(function (res) {
+                  if (res && res.success && res.user) {
+                    var prevEmp = String(currentUser.emp_id || '');
+                    var prevRole = String(currentUser.app_role || currentUser.role || '');
+                    currentUser = res.user;
+                    safeSetStorage('hurix_user', JSON.stringify(currentUser));
+                    document.getElementById('navEmpName').textContent = currentUser.emp_name || currentUser.emp_id || 'User';
+                    var newRole = String(currentUser.app_role || currentUser.role || currentUser['App Role'] || currentUser['app_role'] || 'User').trim();
+                    document.getElementById('navMeta').textContent = newRole + ' • ' + (currentUser.email || '');
+                    // Only reload entire dashboard if identity or role changed
+                    if (prevEmp !== String(currentUser.emp_id || '') || prevRole.toLowerCase() !== newRole.toLowerCase()) {
+                      loadDashboard(currentUser);
+                    }
+                  } else if (res && (res.inactive || res.notFound)) {
+                    safeRemoveStorage('hurix_user');
+                    alert(res && res.message ? res.message : 'Your user account has been removed or deactivated. Access revoked.');
+                    logout();
+                  }
+                })
+                .withFailureHandler(function (err) {
+                  console.warn('Profile refresh error:', err);
+                })
+                .refreshUserProfile(currentUser.emp_id || currentUser.email, currentUser.email || '');
+            }
+            return;
+          } else {
+            safeRemoveStorage('hurix_user');
           }
-          return;
         } catch (e) {
-          localStorage.removeItem('hurix_user');
+          safeRemoveStorage('hurix_user');
         }
+      }
+
+      if (wasLoggedOut) {
+        hideLoader();
+        var loginScrOut = document.getElementById('loginScreen');
+        if (loginScrOut) loginScrOut.classList.remove('d-none');
+        return;
       }
 
       // Check Primary Google Auto-Login Session
@@ -481,20 +667,29 @@
         google.script.run
           .withSuccessHandler(function (res) {
             hideLoader();
-            if (res && res.authenticated) {
+            var typedEmail = document.getElementById('userEmail') ? String(document.getElementById('userEmail').value || '').trim() : '';
+            var typedPass = document.getElementById('userPassword') ? String(document.getElementById('userPassword').value || '') : '';
+            if (manualLoginInitiated || loginInteracted || typedEmail || typedPass || currentUser) return;
+            if (res && res.authenticated && res.user && (res.user.emp_id || res.user.email)) {
               currentUser = res.user;
               activeShiftState = res.activeShift;
-              clientMasterData = res.clientMaster || [];
-              localStorage.setItem('hurix_user', JSON.stringify(currentUser));
-              loadDashboard(currentUser);
+              if (Array.isArray(res.clientMaster) && res.clientMaster.length > 0) clientMasterData = res.clientMaster;
+              safeRemoveStorage('hurix_logged_out');
+              safeSetStorage('hurix_user', JSON.stringify(currentUser));
+              loadDashboard(currentUser, {
+                skipShiftFetch: Boolean(activeShiftState),
+                skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0)
+              });
             } else {
-              if (res && res.clientMaster) clientMasterData = res.clientMaster;
+              if (res && Array.isArray(res.clientMaster) && res.clientMaster.length > 0) clientMasterData = res.clientMaster;
               document.getElementById('loginScreen').classList.remove('d-none');
             }
           })
           .withFailureHandler(function (err) {
             hideLoader();
-            document.getElementById('loginScreen').classList.remove('d-none');
+            if (!manualLoginInitiated && !currentUser) {
+              document.getElementById('loginScreen').classList.remove('d-none');
+            }
           })
           .getInitialAppData();
       } else {
@@ -508,87 +703,194 @@
       if (loader) loader.classList.add('d-none');
     }
 
+    function triggerAsyncExternalSync(dateStr, empId) {
+      if (typeof google !== 'undefined' && google.script && google.script.run && empId) {
+        try {
+          google.script.run
+            .withSuccessHandler(function () { })
+            .withFailureHandler(function () { })
+            .syncExternalDailySummaryRecords(dateStr || getLocalTodayIso(), empId);
+        } catch (e) { }
+      }
+    }
+
     // Handle Manual Login Submission
     function handleManualLogin(e) {
       e.preventDefault();
-      var email = document.getElementById('userEmail').value;
-      var password = document.getElementById('userPassword').value;
+      var loginBtn = document.getElementById('loginBtn');
+      if (clockInSyncPending || (loginBtn && loginBtn.disabled)) return;
+
+      manualLoginInitiated = true;
+      var email = String(document.getElementById('userEmail').value || '').trim();
+      var password = String(document.getElementById('userPassword').value || '');
       var shiftChoice = document.getElementById('userLoginShiftSelect') ? document.getElementById('userLoginShiftSelect').value : 'General';
       var alertBox = document.getElementById('loginAlert');
-      var loginBtn = document.getElementById('loginBtn');
 
       alertBox.classList.add('d-none');
+      if (!email || !password.trim()) {
+        alertBox.textContent = 'Please enter both Email / Employee ID and Password.';
+        alertBox.classList.remove('d-none');
+        return;
+      }
+
       loginBtn.disabled = true;
-      loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Verifying Credentials...';
+      loginBtn.innerHTML = '<span class="hurix-btn-spinner" role="status" aria-hidden="true"></span>Verifying Credentials...';
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (res) {
-            loginBtn.disabled = false;
-            loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+            try {
+              if (res && res.success && res.user) {
+                currentUser = res.user;
+                var rawRole = currentUser.app_role || currentUser.role || currentUser['App Role'] || currentUser['app_role'] || 'User';
+                var role = String(rawRole).trim().toLowerCase();
+                var isMgmtAdmin = (role === 'management admin' || role === 'management_admin' || role === 'management' || role === 'super admin' || role === 'superadmin' || role === 'executive' || role === 'mgmt admin');
 
-            if (res && res.success) {
-              currentUser = res.user;
-              activeShiftState = res.activeShift || { shift_type: shiftChoice, total_break_minutes: 60 };
-              activeShiftState.shift_type = activeShiftState.shift_type || shiftChoice;
-              clientMasterData = res.clientMaster || [];
-              localStorage.setItem('hurix_user', JSON.stringify(currentUser));
+                if (Array.isArray(res.clientMaster) && res.clientMaster.length > 0) {
+                  clientMasterData = res.clientMaster;
+                }
+                safeRemoveStorage('hurix_logged_out');
+                safeSetStorage('hurix_user', JSON.stringify(currentUser));
 
-              google.script.run.saveUserTodayShift({
-                emp_id: currentUser.emp_id,
-                email: currentUser.email,
-                shift_type: shiftChoice
-              });
+                if (isMgmtAdmin) {
+                  loginBtn.disabled = false;
+                  loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+                  loadDashboard(currentUser, { skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0) });
+                } else {
+                  var srvShift = res.activeShift;
+                  var srvSt = srvShift ? String(srvShift.shift_status || '').trim().toUpperCase() : '';
+                  var srvAtt = srvShift ? String(srvShift.attendance_status || '').trim().toUpperCase() : '';
+                  var isFullBlockingLeave = srvShift && (srvSt === 'LEAVE_CLOSED' || srvSt === 'WO' || srvSt === 'HOLIDAY' || ['PL', 'UL', 'ABSENT', 'WO', 'HOLIDAY'].indexOf(srvAtt) !== -1);
 
-              loadDashboard(currentUser);
-            } else {
-              alertBox.textContent = res ? res.message : 'Invalid email or password.';
+                  // Preserve already-OPEN shift, CLOSED/AUTO_CLOSED shift, or full-day blocking leave/schedule
+                  if (srvShift && (srvSt === 'OPEN' || srvSt === 'CLOSED' || srvSt === 'AUTO_CLOSED' || isFullBlockingLeave)) {
+                    loginBtn.disabled = false;
+                    loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+                    activeShiftState = srvShift;
+                    loadDashboard(currentUser, { skipShiftFetch: true, skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0) });
+                  } else {
+                    // Keep login button and full-screen loading symbol locked until Check-In is registered in Sheet
+                    clockInSyncPending = true;
+                    loginBtn.disabled = true;
+                    loginBtn.innerHTML = '<span class="hurix-btn-spinner" role="status" aria-hidden="true"></span>Recording Check-In in Sheet...';
+                    showClockInLoader('Clocking In...', 'Recording your attendance in Google Sheet. Please wait...');
+
+                    google.script.run
+                      .withSuccessHandler(function (clockRes) {
+                        clockInSyncPending = false;
+                        hideClockInLoader();
+                        loginBtn.disabled = false;
+                        loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+                        if (clockRes && clockRes.success) {
+                          activeShiftState = clockRes;
+                          currentUser.default_shift = clockRes.shift_type || shiftChoice;
+                          safeSetStorage('hurix_user', JSON.stringify(currentUser));
+                          loadDashboard(currentUser, { skipShiftFetch: true, skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0) });
+                          triggerAsyncExternalSync(getLocalTodayIso(), currentUser.emp_id);
+                        } else {
+                          activeShiftState = srvShift || {
+                            shift_type: shiftChoice,
+                            shift_status: 'NOT_CLOCKED_IN',
+                            attendance_status: (srvAtt === 'HL') ? 'HL' : 'NOT_CLOCKED_IN'
+                          };
+                          loadDashboard(currentUser, { skipShiftFetch: true, skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0) });
+                          alert((clockRes && clockRes.message) ? clockRes.message : 'Signed in, but check-in was not recorded in sheet. Please click Clock In Shift.');
+                        }
+                      })
+                      .withFailureHandler(function (err) {
+                        clockInSyncPending = false;
+                        hideClockInLoader();
+                        loginBtn.disabled = false;
+                        loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+                        activeShiftState = srvShift || {
+                          shift_type: shiftChoice,
+                          shift_status: 'NOT_CLOCKED_IN',
+                          attendance_status: (srvAtt === 'HL') ? 'HL' : 'NOT_CLOCKED_IN'
+                        };
+                        loadDashboard(currentUser, { skipShiftFetch: true, skipClientMasterFetch: Boolean(clientMasterData && clientMasterData.length > 0) });
+                        alert('Signed in, but check-in could not be recorded in sheet: ' + (err && err.message ? err.message : err) + '. Please click Clock In Shift.');
+                      })
+                      .clockInUser({
+                        emp_id: currentUser.emp_id,
+                        emp_name: currentUser.emp_name,
+                        email: currentUser.email,
+                        shift_type: shiftChoice,
+                        defer_external_sync: true
+                      });
+                  }
+                }
+              } else {
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+                alertBox.textContent = (res && res.message) ? res.message : 'Unable to sign in: Empty server response. Please re-check your credentials or re-deploy the latest script.';
+                alertBox.classList.remove('d-none');
+              }
+            } catch (loginHandleErr) {
+              clockInSyncPending = false;
+              hideClockInLoader();
+              loginBtn.disabled = false;
+              loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+              alertBox.textContent = 'Login UI error: ' + (loginHandleErr && loginHandleErr.message ? loginHandleErr.message : loginHandleErr);
               alertBox.classList.remove('d-none');
             }
           })
           .withFailureHandler(function (err) {
+            clockInSyncPending = false;
+            hideClockInLoader();
             loginBtn.disabled = false;
             loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
-            alertBox.textContent = 'Server error during authentication: ' + err;
+            alertBox.textContent = 'Server error during authentication: ' + (err && err.message ? err.message : err);
             alertBox.classList.remove('d-none');
           })
           .authenticateUserWithPassword(email, password);
       } else {
         loginBtn.disabled = false;
+        loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
         currentUser = { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: email, app_role: 'Admin', team: 'Annotation', default_shift: shiftChoice };
-        activeShiftState = { shift_type: shiftChoice, total_break_minutes: 60 };
-        localStorage.setItem('hurix_user', JSON.stringify(currentUser));
-        loadDashboard(currentUser);
+        var dNow = new Date();
+        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+        var padMs = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+        var nowTimeStr = pad(dNow.getHours()) + ':' + pad(dNow.getMinutes()) + ':' + pad(dNow.getSeconds()) + '.' + padMs(dNow.getMilliseconds());
+        activeShiftState = { shift_type: shiftChoice, shift_status: 'OPEN', shift_start_time: nowTimeStr, attendance_status: 'Present', total_break_minutes: 60 };
+        safeRemoveStorage('hurix_logged_out');
+        safeSetStorage('hurix_user', JSON.stringify(currentUser));
+        loadDashboard(currentUser, { skipShiftFetch: true });
       }
     }
 
     // Load Dashboard & Populate UI (ALWAYS reads live Client_Project_Master and restores shift state)
-    function loadDashboard(user) {
+    function loadDashboard(user, opts) {
+      opts = opts || {};
       document.getElementById('loginScreen').classList.add('d-none');
       document.getElementById('appContainer').classList.remove('d-none');
 
       document.getElementById('navEmpName').textContent = user.emp_name || user.emp_id || 'User';
       var rawRole = user.app_role || user.role || user['App Role'] || user['app_role'] || user['App_Role'] || 'User';
       var role = String(rawRole).trim().toLowerCase();
-      var isMgmtAdmin = (role === 'management admin' || role === 'management_admin' || role === 'management' || role === 'super admin' || role === 'superadmin');
+      var isMgmtAdmin = (role === 'management admin' || role === 'management_admin' || role === 'management' || role === 'super admin' || role === 'superadmin' || role === 'executive' || role === 'mgmt admin');
       var isAdmin = (isMgmtAdmin || role === 'admin' || role === 'executive' || role === 'manager' || role.indexOf('admin') !== -1 || role.indexOf('exec') !== -1 || role.indexOf('manager') !== -1);
       document.getElementById('navMeta').textContent = String(rawRole).trim() + ' • ' + (user.email || '');
 
       var userBtn = document.getElementById('userPortalBtn');
       var adminBtn = document.getElementById('adminBtn');
+      var savedView = safeGetStorage('hurix_active_view') || (isAdmin ? 'ADMIN' : 'USER');
+      if (isMgmtAdmin) savedView = 'ADMIN';
+      if (!isAdmin) savedView = 'USER';
+
       if (isAdmin) {
         if (adminBtn) adminBtn.classList.remove('d-none');
-        if (isMgmtAdmin) {
-          if (userBtn) userBtn.classList.add('d-none');
-          switchView('ADMIN');
+        if (userBtn) {
+          if (isMgmtAdmin) userBtn.classList.add('d-none');
+          else userBtn.classList.remove('d-none');
         }
       } else {
         if (adminBtn) adminBtn.classList.add('d-none');
-        switchView('USER');
+        if (userBtn) userBtn.classList.remove('d-none');
       }
+      switchView(savedView);
 
-      // Fetch live Client_Project_Master entries from Google Spreadsheet
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
+      // Fetch live Client_Project_Master entries from Google Spreadsheet unless already fetched on login
+      if (!opts.skipClientMasterFetch && typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (master) {
             if (master && master.length > 0) {
@@ -604,13 +906,23 @@
         populateClientDropdowns();
       }
 
+      if (opts.skipShiftFetch || clockInSyncPending) {
+        if (!isMgmtAdmin) {
+          syncUserShiftUI();
+          reloadUserTasks(true);
+          checkMissingTimesheetBanner(user);
+        }
+        return;
+      }
+
       // Fetch latest active shift state from server for logged-in user (only if not Management Admin)
       if (!isMgmtAdmin && typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (shift) {
+            if (clockInSyncPending) return; // Do not overwrite an active in-flight login clock-in!
             if (shift) activeShiftState = shift;
             syncUserShiftUI();
-            reloadUserTasks();
+            reloadUserTasks(true);
             checkMissingTimesheetBanner(user);
 
             // Require employees to select shift if not chosen yet for today
@@ -622,13 +934,13 @@
           })
           .withFailureHandler(function () {
             syncUserShiftUI();
-            reloadUserTasks();
+            reloadUserTasks(true);
             checkMissingTimesheetBanner(user);
           })
           .getActiveUserShiftState(user.emp_id);
       } else if (!isMgmtAdmin) {
         syncUserShiftUI();
-        reloadUserTasks();
+        reloadUserTasks(true);
         if (!isAdmin && (!activeShiftState || !activeShiftState.shift_type)) {
           setTimeout(function () {
             openShiftSelectionModal();
@@ -654,6 +966,9 @@
     }
 
     function saveUserSelectedShift() {
+      var btn = document.getElementById('confirmShiftSelectBtn');
+      if (clockInSyncPending || (btn && btn.disabled)) return;
+
       var chosenShift = 'General';
       var radios = document.getElementsByName('shiftRadioChoice');
       for (var i = 0; i < radios.length; i++) {
@@ -663,68 +978,109 @@
         }
       }
 
-      if (!activeShiftState) {
-        activeShiftState = { shift_type: chosenShift, total_break_minutes: 60 };
-      } else {
-        activeShiftState.shift_type = chosenShift;
-      }
-
-      var stdHrs = (chosenShift === 'General') ? 8 : 7;
-      var badgeText = document.getElementById('userShiftBadgeText');
-      if (badgeText) badgeText.textContent = chosenShift + ' (' + stdHrs + 'h)';
-
-      var btn = document.getElementById('confirmShiftSelectBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Saving Shift...';
-      }
+      var setRadiosDisabled = function (disabledState) {
+        for (var j = 0; j < radios.length; j++) {
+          radios[j].disabled = disabledState;
+        }
+      };
 
       if (typeof google !== 'undefined' && google.script && google.script.run && currentUser) {
+        clockInSyncPending = true;
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span class="hurix-btn-spinner" role="status" aria-hidden="true"></span>Registering Shift in Sheet...';
+        }
+        setRadiosDisabled(true);
+        showClockInLoader('Clocking In...', 'Registering shift and check-in in Google Sheet. Please wait...');
+
         google.script.run
           .withSuccessHandler(function (res) {
+            clockInSyncPending = false;
+            hideClockInLoader();
             if (btn) {
               btn.disabled = false;
               btn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Confirm Shift & Proceed';
             }
-            var modalElem = document.getElementById('selectShiftModal');
-            if (modalElem) {
-              var modal = bootstrap.Modal.getInstance(modalElem);
-              if (modal) modal.hide();
+            setRadiosDisabled(false);
+
+            if (res && res.success) {
+              var modalElem = document.getElementById('selectShiftModal');
+              if (modalElem) {
+                var modal = bootstrap.Modal.getInstance(modalElem);
+                if (modal) modal.hide();
+              }
+
+              if (!activeShiftState) activeShiftState = {};
+              activeShiftState.shift_type = res.shift_type || chosenShift;
+              if (res.log_id) activeShiftState.log_id = res.log_id;
+              if (res.shift_status) activeShiftState.shift_status = res.shift_status;
+              if (res.shift_start_time) activeShiftState.shift_start_time = res.shift_start_time;
+              if (res.attendance_status) activeShiftState.attendance_status = res.attendance_status;
+              if (typeof res.is_leave !== 'undefined') activeShiftState.is_leave = !!res.is_leave;
+              if (typeof res.leave_hours !== 'undefined') activeShiftState.leave_hours = res.leave_hours;
+              if (typeof res.permission_hours !== 'undefined') activeShiftState.permission_hours = res.permission_hours;
+              if (typeof res.total_break_minutes !== 'undefined') activeShiftState.total_break_minutes = res.total_break_minutes;
+
+              syncUserShiftUI();
+              reloadUserTasks(true);
+              triggerAsyncExternalSync(getLocalTodayIso(), currentUser.emp_id);
+            } else {
+              alert((res && res.message) ? res.message : 'Unable to register shift in sheet. Please try again.');
             }
           })
           .withFailureHandler(function (err) {
+            clockInSyncPending = false;
+            hideClockInLoader();
             if (btn) {
               btn.disabled = false;
               btn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Confirm Shift & Proceed';
             }
-            var modalElem = document.getElementById('selectShiftModal');
-            if (modalElem) {
-              var modal = bootstrap.Modal.getInstance(modalElem);
-              if (modal) modal.hide();
-            }
+            setRadiosDisabled(false);
+            alert('Error saving shift in sheet: ' + (err && err.message ? err.message : err));
           })
           .saveUserTodayShift({
             emp_id: currentUser.emp_id,
             email: currentUser.email,
-            shift_type: chosenShift
+            shift_type: chosenShift,
+            defer_external_sync: true
           });
       } else {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Confirm Shift & Proceed';
+        var dMock = new Date();
+        var padM = function (n) { return n < 10 ? '0' + n : '' + n; };
+        var padMsM = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+        var nowTimeStr = padM(dMock.getHours()) + ':' + padM(dMock.getMinutes()) + ':' + padM(dMock.getSeconds()) + '.' + padMsM(dMock.getMilliseconds());
+        if (!activeShiftState) {
+          activeShiftState = {
+            shift_type: chosenShift,
+            shift_status: 'OPEN',
+            shift_start_time: nowTimeStr,
+            attendance_status: 'Present',
+            total_break_minutes: 60,
+            total_shift_hours: 0
+          };
+        } else {
+          activeShiftState.shift_type = chosenShift;
+          if (!activeShiftState.shift_status || activeShiftState.shift_status === 'NOT_CLOCKED_IN') {
+            activeShiftState.shift_status = 'OPEN';
+            activeShiftState.attendance_status = 'Present';
+            if (!activeShiftState.shift_start_time || activeShiftState.shift_start_time === '--:--') {
+              activeShiftState.shift_start_time = nowTimeStr;
+            }
+          }
         }
-        var modalElem = document.getElementById('selectShiftModal');
-        if (modalElem) {
-          var modal = bootstrap.Modal.getInstance(modalElem);
-          if (modal) modal.hide();
+        var modalElemMock = document.getElementById('selectShiftModal');
+        if (modalElemMock) {
+          var modalMock = bootstrap.Modal.getInstance(modalElemMock);
+          if (modalMock) modalMock.hide();
         }
+        syncUserShiftUI();
       }
     }
 
     // Switch between User Portal & Management Dashboard
     function switchView(viewName) {
       var userRole = currentUser ? String(currentUser.app_role || currentUser.role || currentUser['App Role'] || currentUser['app_role'] || '').trim().toLowerCase() : 'user';
-      var isMgmtAdmin = (userRole === 'management admin' || userRole === 'management_admin' || userRole === 'management' || userRole === 'super admin' || userRole === 'superadmin');
+      var isMgmtAdmin = (userRole === 'management admin' || userRole === 'management_admin' || userRole === 'management' || userRole === 'super admin' || userRole === 'superadmin' || userRole === 'executive' || userRole === 'mgmt admin');
       var isAdmin = (isMgmtAdmin || userRole === 'admin' || userRole === 'executive' || userRole === 'manager' || userRole.indexOf('admin') !== -1 || userRole.indexOf('exec') !== -1 || userRole.indexOf('manager') !== -1);
 
       // Security enforcement: Non-admin users can ONLY access USER view. Management Admins CANNOT access USER view.
@@ -746,6 +1102,7 @@
       }
 
       if (viewName === 'ADMIN' && isAdmin) {
+        safeSetStorage('hurix_active_view', 'ADMIN');
         if (userContainer) userContainer.style.display = 'none';
         if (adminContainer) adminContainer.style.display = 'block';
 
@@ -754,6 +1111,7 @@
         loadAdminDashboardData(false);
         startAdminAutoRefresh();
       } else { // USER
+        safeSetStorage('hurix_active_view', 'USER');
         stopAdminAutoRefresh();
         if (userContainer) userContainer.style.display = 'block';
         if (adminContainer) adminContainer.style.display = 'none';
@@ -769,17 +1127,86 @@
       if (currentUser) loadDashboard(currentUser);
     }
 
+    function showClockInLoader(title, msg) {
+      var overlay = document.getElementById('clockInLoadingOverlay');
+      if (!overlay) return;
+      var tElem = document.getElementById('clockInLoaderTitle');
+      var mElem = document.getElementById('clockInLoaderMsg');
+      if (tElem) tElem.textContent = title || 'Clocking In...';
+      if (mElem) mElem.textContent = msg || 'Recording check-in in Google Sheet. Please wait...';
+      overlay.classList.remove('d-none');
+      overlay.style.display = 'flex';
+    }
+
+    function hideClockInLoader() {
+      var overlay = document.getElementById('clockInLoadingOverlay');
+      if (overlay) {
+        overlay.classList.add('d-none');
+        overlay.style.display = 'none';
+      }
+    }
+
     // Sync Shift Controls & Timer (Persistent across reloads & retains summary on clock-out)
     function syncUserShiftUI() {
       var badge = document.getElementById('shiftStatusBadge');
       var clockInBtn = document.getElementById('clockInBtn');
       var applyLeaveBtn = document.getElementById('applyLeaveBtn');
       var clockOutBtn = document.getElementById('clockOutBtn');
+      var userShiftBadge = document.getElementById('userShiftBadge');
       var shiftClosedSummary = document.getElementById('shiftClosedSummary');
 
+      if (clockInSyncPending) {
+        stopShiftTimer();
+        showClockInLoader('Clocking In...', 'Recording your attendance in Google Sheet. Please wait...');
+        if (badge) {
+          badge.textContent = 'CLOCKING IN...';
+          badge.className = 'badge-status bg-warning-subtle text-dark border border-warning';
+        }
+        if (clockInBtn) {
+          clockInBtn.classList.remove('d-none');
+          clockInBtn.disabled = true;
+          clockInBtn.innerHTML = '<span class="hurix-btn-spinner" role="status" aria-hidden="true"></span>Clocking In...';
+        }
+        if (applyLeaveBtn) {
+          applyLeaveBtn.classList.remove('d-none');
+          applyLeaveBtn.disabled = true;
+        }
+        if (clockOutBtn) clockOutBtn.classList.add('d-none');
+        if (userShiftBadge) {
+          userShiftBadge.style.pointerEvents = 'none';
+          userShiftBadge.style.opacity = '0.65';
+        }
+        var pendingLbl = document.getElementById('shiftTimerLabel');
+        if (pendingLbl) pendingLbl.textContent = 'Recording check-in in Google Sheet...';
+        return;
+      }
+
+      hideClockInLoader();
+      if (clockInBtn) {
+        clockInBtn.disabled = false;
+        clockInBtn.innerHTML = '<i class="fa-solid fa-play me-2"></i>Clock In Shift';
+      }
+      if (applyLeaveBtn) applyLeaveBtn.disabled = false;
+      if (userShiftBadge) {
+        userShiftBadge.style.pointerEvents = '';
+        userShiftBadge.style.opacity = '';
+      }
+
+      var rawStatus = activeShiftState ? String(activeShiftState.shift_status || '').trim().toUpperCase() : '';
+      var rawAtt = activeShiftState ? String(activeShiftState.attendance_status || '').trim().toUpperCase() : '';
+      var hasStart = Boolean(activeShiftState && activeShiftState.shift_start_time && activeShiftState.shift_start_time !== '--:--');
+      var hasEnd = Boolean(activeShiftState && activeShiftState.shift_end_time && activeShiftState.shift_end_time !== '--:--');
+
+      var isScheduleOff = (rawStatus === 'WO' || rawStatus === 'HOLIDAY' || rawAtt === 'WO' || rawAtt === 'HOLIDAY');
+      var isFullBlockingLeave = (rawStatus === 'LEAVE_CLOSED' || ['PL', 'UL', 'ABSENT'].indexOf(rawAtt) !== -1);
+      var isClosed = (!isFullBlockingLeave && !isScheduleOff && (rawStatus === 'CLOSED' || rawStatus === 'AUTO_CLOSED' || hasEnd));
+      var isOpen = (!isFullBlockingLeave && !isScheduleOff && !isClosed && (rawStatus === 'OPEN' || (rawAtt === 'PRESENT' && hasStart)));
+      var isLeave = (isFullBlockingLeave || (rawAtt === 'HL' && !isOpen && !isClosed));
+      var isNotClocked = (!activeShiftState || (!isOpen && !isClosed && !isLeave && !isScheduleOff) || rawStatus === 'NOT_CLOCKED_IN');
+
       // Update Clock In & Clock Out time badges for ALL shift statuses
-      var inDisplay = activeShiftState ? (formatAmPmTime(activeShiftState.shift_start_time) || '--:--') : '--:--';
-      var outDisplay = activeShiftState ? (formatAmPmTime(activeShiftState.shift_end_time) || '--:--') : '--:--';
+      var inDisplay = hasStart ? (formatAmPmTime(activeShiftState.shift_start_time) || '--:--') : '--:--';
+      var outDisplay = hasEnd ? (formatAmPmTime(activeShiftState.shift_end_time) || '--:--') : '--:--';
 
       var inElem = document.getElementById('userClockInDisplay');
       var outElem = document.getElementById('userClockOutDisplay');
@@ -796,52 +1223,80 @@
       var shiftBadgeText = document.getElementById('userShiftBadgeText');
       if (shiftBadgeText) shiftBadgeText.textContent = currentShift + ' (' + stdHrs + 'h)';
 
-      if (!activeShiftState || activeShiftState.shift_status === 'CLOSED' || activeShiftState.shift_status === 'LEAVE_CLOSED') {
-        var isClosed = activeShiftState && (activeShiftState.shift_status === 'CLOSED' || activeShiftState.shift_status === 'LEAVE_CLOSED');
-
-        badge.textContent = isClosed ? (activeShiftState.shift_status === 'LEAVE_CLOSED' ? 'LEAVE RECORDED' : 'CLOSED') : 'NOT CLOCKED IN';
-        badge.className = isClosed ? 'badge-status badge-closed' : 'badge-status badge-not-clocked';
-
-        clockInBtn.classList.remove('d-none');
-        applyLeaveBtn.classList.remove('d-none');
-        clockOutBtn.classList.add('d-none');
+      if (isOpen) {
+        if (shiftClosedSummary) shiftClosedSummary.classList.add('d-none');
+        if (badge) {
+          badge.textContent = (rawAtt === 'HL') ? 'SHIFT OPEN (HALF-DAY)' : 'SHIFT OPEN';
+          badge.className = 'badge-status badge-open';
+        }
+        if (clockInBtn) clockInBtn.classList.add('d-none');
+        if (applyLeaveBtn) applyLeaveBtn.classList.add('d-none');
+        if (clockOutBtn) clockOutBtn.classList.remove('d-none');
+        var timerLbl = document.getElementById('shiftTimerLabel');
+        if (timerLbl) timerLbl.textContent = 'Active Shift Duration';
+        startShiftTimer();
+      } else if (isClosed || isLeave || isScheduleOff) {
         stopShiftTimer();
+        if (clockInBtn) clockInBtn.classList.remove('d-none');
+        if (applyLeaveBtn) applyLeaveBtn.classList.remove('d-none');
+        if (clockOutBtn) clockOutBtn.classList.add('d-none');
 
-        if (isClosed && activeShiftState) {
-          shiftClosedSummary.classList.remove('d-none');
-          document.getElementById('summaryAttStatus').textContent = activeShiftState.attendance_status || 'Present';
-          document.getElementById('summaryClockTimes').textContent = (activeShiftState.shift_start_time || '--:--') + ' - ' + (activeShiftState.shift_end_time || '--:--');
-          document.getElementById('summaryWorkedHours').textContent = (activeShiftState.total_shift_hours || '0.00') + ' hrs';
-
-          var proofElem = document.getElementById('summaryProofLink');
-          if (activeShiftState.proof_url) {
-            proofElem.innerHTML = `<a href="${activeShiftState.proof_url}" target="_blank" class="btn btn-sm btn-outline-primary py-0"><i class="fa-solid fa-file-pdf me-1"></i>View Document</a>`;
+        if (badge) {
+          if (isLeave) {
+            badge.textContent = 'LEAVE RECORDED (' + (rawAtt || 'LEAVE') + ')';
+            badge.className = 'badge-status badge-closed';
+          } else if (isScheduleOff) {
+            badge.textContent = (rawAtt === 'WO' || rawStatus === 'WO') ? 'WEEK OFF (WO)' : 'HOLIDAY';
+            badge.className = 'badge-status badge-closed';
           } else {
-            proofElem.innerHTML = '<span class="text-muted">No attachment</span>';
-          }
-
-          document.getElementById('activeShiftTimer').textContent = activeShiftState.shift_start_time || '00:00:00';
-          document.getElementById('shiftTimerLabel').textContent = 'Initial Clock-In Time';
-          if (document.getElementById('userShiftDurationSummary')) {
-            document.getElementById('userShiftDurationSummary').textContent = (activeShiftState.total_shift_hours || '0.00') + ' hrs';
-          }
-        } else {
-          shiftClosedSummary.classList.add('d-none');
-          document.getElementById('activeShiftTimer').textContent = '00:00:00';
-          document.getElementById('shiftTimerLabel').textContent = 'Active Shift Duration';
-          if (document.getElementById('userShiftDurationSummary')) {
-            document.getElementById('userShiftDurationSummary').textContent = '00:00:00';
+            badge.textContent = 'CLOSED';
+            badge.className = 'badge-status badge-closed';
           }
         }
-      } else { // OPEN
-        shiftClosedSummary.classList.add('d-none');
-        badge.textContent = 'SHIFT OPEN';
-        badge.className = 'badge-status badge-open';
-        clockInBtn.classList.add('d-none');
-        applyLeaveBtn.classList.add('d-none');
-        clockOutBtn.classList.remove('d-none');
-        document.getElementById('shiftTimerLabel').textContent = 'Active Shift Duration';
-        startShiftTimer();
+
+        if (shiftClosedSummary && activeShiftState) {
+          shiftClosedSummary.classList.remove('d-none');
+          var summaryAtt = document.getElementById('summaryAttStatus');
+          if (summaryAtt) summaryAtt.textContent = activeShiftState.attendance_status || (isLeave ? 'Leave' : 'Present');
+          var summaryTimes = document.getElementById('summaryClockTimes');
+          if (summaryTimes) summaryTimes.textContent = (activeShiftState.shift_start_time || '--:--') + ' - ' + (activeShiftState.shift_end_time || '--:--');
+          var summaryWorked = document.getElementById('summaryWorkedHours');
+          if (summaryWorked) summaryWorked.textContent = (activeShiftState.total_shift_hours || '0.00') + ' hrs';
+
+          var proofElem = document.getElementById('summaryProofLink');
+          if (proofElem) {
+            if (activeShiftState.proof_url) {
+              proofElem.innerHTML = `<a href="${activeShiftState.proof_url}" target="_blank" class="btn btn-sm btn-outline-primary py-0"><i class="fa-solid fa-file-pdf me-1"></i>View Document</a>`;
+            } else {
+              proofElem.innerHTML = '<span class="text-muted">No attachment</span>';
+            }
+          }
+
+          var timerElem = document.getElementById('activeShiftTimer');
+          if (timerElem) timerElem.textContent = hasStart ? formatAmPmTime(activeShiftState.shift_start_time) : '00:00:00';
+          if (summaryTimes) summaryTimes.textContent = inDisplay + ' - ' + outDisplay;
+          var timerLbl = document.getElementById('shiftTimerLabel');
+          if (timerLbl) timerLbl.textContent = 'Initial Clock-In Time';
+          var ribbonTimer = document.getElementById('userShiftDurationSummary');
+          if (ribbonTimer) ribbonTimer.textContent = (activeShiftState.total_shift_hours || '0.00') + ' hrs';
+        }
+      } else {
+        // NOT CLOCKED IN
+        stopShiftTimer();
+        if (shiftClosedSummary) shiftClosedSummary.classList.add('d-none');
+        if (badge) {
+          badge.textContent = 'NOT CLOCKED IN';
+          badge.className = 'badge-status badge-not-clocked';
+        }
+        if (clockInBtn) clockInBtn.classList.remove('d-none');
+        if (applyLeaveBtn) applyLeaveBtn.classList.remove('d-none');
+        if (clockOutBtn) clockOutBtn.classList.add('d-none');
+        var timerElem = document.getElementById('activeShiftTimer');
+        if (timerElem) timerElem.textContent = '00:00:00';
+        var timerLbl = document.getElementById('shiftTimerLabel');
+        if (timerLbl) timerLbl.textContent = 'Active Shift Duration';
+        var ribbonTimer = document.getElementById('userShiftDurationSummary');
+        if (ribbonTimer) ribbonTimer.textContent = '00:00:00';
       }
     }
 
@@ -855,26 +1310,34 @@
       var day = (now.getDate() < 10 ? '0' : '') + now.getDate();
       var todayStr = year + '-' + month + '-' + day;
 
-      var parts = str.split(':');
+      var isPm = str.toUpperCase().indexOf('PM') !== -1;
+      var isAm = str.toUpperCase().indexOf('AM') !== -1;
+      var cleanStr = str.replace(/AM|PM/gi, '').trim();
+
+      var parts = cleanStr.split(':');
       if (parts.length >= 2) {
         var hh = parseInt(parts[0], 10);
         var mm = parseInt(parts[1], 10);
-        var ss = parts.length > 2 ? parseInt(parts[2], 10) : 0;
+        var secRaw = parts.length > 2 ? parts[2] : '0';
+        var secSplit = String(secRaw).split('.');
+        var ss = parseInt(secSplit[0], 10) || 0;
+        var ms = secSplit[1] ? parseInt((secSplit[1] + '00').substring(0, 3), 10) : 0;
         if (!isNaN(hh) && !isNaN(mm)) {
-          var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-          var d = new Date(todayStr + 'T' + pad(hh) + ':' + pad(mm) + ':' + pad(ss));
+          if (isPm && hh < 12) hh += 12;
+          if (isAm && hh === 12) hh = 0;
+          var d = new Date(year, now.getMonth(), now.getDate(), hh, mm, ss, ms);
           if (!isNaN(d.getTime())) return d;
         }
       }
-      var d = new Date(todayStr + 'T' + str);
-      if (!isNaN(d.getTime())) return d;
+      var dFallback = new Date(todayStr + 'T' + str);
+      if (!isNaN(dFallback.getTime())) return dFallback;
       return null;
     }
 
-    // Persistent Shift Clock Timer (Shows live elapsed time on clock)
+    // Persistent Shift Clock Timer (Shows live elapsed time up to seconds on clock)
     function startShiftTimer() {
       stopShiftTimer();
-      shiftTimerInterval = setInterval(function () {
+      var updateTimer = function () {
         if (!activeShiftState || !activeShiftState.shift_start_time) return;
         var now = new Date();
         var start = parseTimeToDate(activeShiftState.shift_start_time);
@@ -883,9 +1346,9 @@
         var diffMs = now.getTime() - start.getTime();
         if (diffMs < 0) diffMs = 0;
 
-        var hours = Math.floor(diffMs / (1000 * 60 * 60));
-        var mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-        var secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+        var hours = Math.floor(diffMs / 3600000);
+        var mins = Math.floor((diffMs % 3600000) / 60000);
+        var secs = Math.floor((diffMs % 60000) / 1000);
 
         var timeStr = (hours < 10 ? '0' : '') + hours + ':' +
           (mins < 10 ? '0' : '') + mins + ':' +
@@ -896,7 +1359,9 @@
 
         var ribbonTimer = document.getElementById('userShiftDurationSummary');
         if (ribbonTimer) ribbonTimer.textContent = timeStr;
-      }, 1000);
+      };
+      updateTimer();
+      shiftTimerInterval = setInterval(updateTimer, 1000);
     }
 
     function stopShiftTimer() {
@@ -905,43 +1370,73 @@
 
     // Shift Handlers
     function handleClockIn() {
-      if (!currentUser) return;
+      if (!currentUser || clockInSyncPending) return;
+      var btn = document.getElementById('clockInBtn');
+      if (btn && btn.disabled) return; // Prevent double-clicks
+
       var shiftChoice = (activeShiftState && activeShiftState.shift_type) || (currentUser && currentUser.default_shift) || 'General';
       var payload = {
         emp_id: currentUser.emp_id,
         emp_name: currentUser.emp_name,
         email: currentUser.email,
-        shift_type: shiftChoice
+        shift_type: shiftChoice,
+        defer_external_sync: true
       };
+
+      var dNow = new Date();
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+      var padMs = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+      var nowTimeStr = pad(dNow.getHours()) + ':' + pad(dNow.getMinutes()) + ':' + pad(dNow.getSeconds()) + '.' + padMs(dNow.getMilliseconds());
+      var prevShiftState = activeShiftState ? Object.assign({}, activeShiftState) : null;
+
+      // Single-click lock: keep visible loading state on Clock-In button until Google Sheet confirms write
+      clockInSyncPending = true;
+      syncUserShiftUI();
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (res) {
+            clockInSyncPending = false;
             if (res && res.success) {
               activeShiftState = {
                 log_id: res.log_id,
-                shift_start_time: res.shift_start_time,
-                shift_status: 'OPEN',
+                shift_start_time: res.shift_start_time || nowTimeStr,
+                shift_status: res.shift_status || 'OPEN',
+                attendance_status: res.attendance_status || (prevShiftState && prevShiftState.attendance_status) || 'Present',
+                is_leave: typeof res.is_leave !== 'undefined' ? !!res.is_leave : !!(prevShiftState && prevShiftState.is_leave),
+                leave_hours: typeof res.leave_hours !== 'undefined' ? res.leave_hours : (prevShiftState ? prevShiftState.leave_hours : 0),
+                permission_hours: typeof res.permission_hours !== 'undefined' ? res.permission_hours : (prevShiftState ? prevShiftState.permission_hours : 0),
                 shift_type: res.shift_type || shiftChoice,
-                total_break_minutes: 60,
+                total_break_minutes: typeof res.total_break_minutes !== 'undefined' ? res.total_break_minutes : 60,
                 total_shift_hours: 0
               };
               syncUserShiftUI();
+              reloadUserTasks(true);
+              triggerAsyncExternalSync(getLocalTodayIso(), currentUser.emp_id);
             } else {
+              // Revert state and unlock button for retry if server rejected check-in
+              activeShiftState = prevShiftState;
+              syncUserShiftUI();
               alert(res && res.message ? res.message : 'Error clocking in.');
             }
           })
           .withFailureHandler(function (err) {
-            alert('Clock in failed: ' + (err.message || err.toString()));
+            clockInSyncPending = false;
+            activeShiftState = prevShiftState;
+            syncUserShiftUI();
+            alert('Clock in failed: ' + (err && err.message ? err.message : err));
           })
           .clockInUser(payload);
       } else {
+        clockInSyncPending = false;
         activeShiftState = {
-          log_id: 'ATT-LOCAL-1',
-          shift_start_time: new Date().toTimeString().substring(0, 8),
+          log_id: 'ATT-MOCK-' + Date.now(),
+          shift_start_time: nowTimeStr,
           shift_status: 'OPEN',
+          attendance_status: 'Present',
           shift_type: shiftChoice,
-          total_break_minutes: 60
+          total_break_minutes: 60,
+          total_shift_hours: 0
         };
         syncUserShiftUI();
       }
@@ -982,6 +1477,8 @@
 
     // Clock Out Handler with File Upload to Google Drive
     function confirmClockOut() {
+      var confirmBtn = document.getElementById('confirmClockOutBtn');
+      if (confirmBtn && confirmBtn.disabled) return;
       if (!activeShiftState) {
         var modalElem = document.getElementById('clockOutModal');
         if (modalElem) {
@@ -999,7 +1496,6 @@
       var proofUrlInput = proofUrlElem ? (proofUrlElem.value || '') : '';
 
       var proofFileInput = document.getElementById('clockOutProofFile');
-      var confirmBtn = document.getElementById('confirmClockOutBtn');
 
       if (proofFileInput && proofFileInput.files && proofFileInput.files.length > 0) {
         var file = proofFileInput.files[0];
@@ -1041,8 +1537,11 @@
 
       var payload = {
         log_id: activeShiftState ? activeShiftState.log_id : '',
+        emp_id: currentUser ? currentUser.emp_id : '',
+        email: currentUser ? currentUser.email : '',
         permission_hours: permHrs,
-        proof_url: proofUrl
+        proof_url: proofUrl,
+        defer_external_sync: true
       };
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -1063,9 +1562,19 @@
               activeShiftState.shift_status = 'CLOSED';
               if (res.shift_start_time) activeShiftState.shift_start_time = res.shift_start_time;
               if (res.shift_end_time) activeShiftState.shift_end_time = res.shift_end_time;
-              if (res.total_shift_hours) activeShiftState.total_shift_hours = res.total_shift_hours;
+              if (typeof res.total_shift_hours !== 'undefined') activeShiftState.total_shift_hours = res.total_shift_hours;
+              if (permHrs > 0) activeShiftState.permission_hours = (parseFloat(activeShiftState.permission_hours) || 0) + permHrs;
+              var permEl = document.getElementById('clockOutPermHrs');
+              var urlEl = document.getElementById('clockOutProofUrl');
+              var fileEl = document.getElementById('clockOutProofFile');
+              if (permEl) permEl.value = '';
+              if (urlEl) urlEl.value = '';
+              if (fileEl) fileEl.value = '';
               syncUserShiftUI();
               reloadUserTasks();
+              if (currentUser && currentUser.emp_id) {
+                triggerAsyncExternalSync(getLocalTodayIso(), currentUser.emp_id);
+              }
             } else {
               alert((res && res.message) ? res.message : 'Error: Clock out failed on the server.');
             }
@@ -1091,7 +1600,10 @@
 
         if (!activeShiftState) activeShiftState = {};
         activeShiftState.shift_status = 'CLOSED';
-        activeShiftState.shift_end_time = new Date().toTimeString().substring(0, 8);
+        var dOut = new Date();
+        var padO = function (n) { return n < 10 ? '0' + n : '' + n; };
+        var padMsO = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+        activeShiftState.shift_end_time = padO(dOut.getHours()) + ':' + padO(dOut.getMinutes()) + ':' + padO(dOut.getSeconds()) + '.' + padMsO(dOut.getMilliseconds());
         activeShiftState.total_shift_hours = '8.50';
         syncUserShiftUI();
         reloadUserTasks();
@@ -1104,20 +1616,32 @@
     function openLeaveModal(targetDateStr) {
       populateClientDropdowns();
       var leaveDateInput = document.getElementById('leaveDateInput');
-      if (leaveDateInput) leaveDateInput.value = targetDateStr ? targetDateStr : new Date().toISOString().substring(0, 10);
+      if (leaveDateInput) leaveDateInput.value = targetDateStr ? targetDateStr : getLocalTodayIso();
+
+      var leaveShiftSelect = document.getElementById('leaveShiftSelect');
+      if (leaveShiftSelect) {
+        var userShift = (activeShiftState && activeShiftState.shift_type) || (currentUser && currentUser.default_shift) || 'General';
+        var normShift = 'General';
+        var sLower = String(userShift).toLowerCase();
+        if (sLower === '1st' || sLower.indexOf('1st') !== -1) normShift = '1st';
+        else if (sLower === 'afternoon' || sLower.indexOf('afternoon') !== -1) normShift = 'Afternoon';
+        else if (sLower === '2nd' || sLower.indexOf('2nd') !== -1) normShift = '2nd';
+        leaveShiftSelect.value = normShift;
+      }
       onLeaveCategoryChange();
 
-      // Pre-select user default client & project
+      // Pre-select user default project (Client automatically maps from project)
       if (currentUser) {
-        var defClient = currentUser.default_client || 'iMerit';
-        var defProj = currentUser.default_project || 'Pravah';
-
-        var clientSelect = document.getElementById('leaveClientSelect');
-        if (clientSelect) {
-          clientSelect.value = defClient;
-          onLeaveClientChange();
-          var projSelect = document.getElementById('leaveProjectSelect');
-          if (projSelect) projSelect.value = defProj;
+        var defProj = currentUser.default_project || currentUser.project_name || 'Pravah';
+        var projSelect = document.getElementById('leaveProjectSelect');
+        if (projSelect) {
+          for (var i = 0; i < projSelect.options.length; i++) {
+            if (projSelect.options[i].value.toLowerCase().replace(/[\s_-]/g, '') === defProj.toLowerCase().replace(/[\s_-]/g, '')) {
+              projSelect.selectedIndex = i;
+              break;
+            }
+          }
+          onLeaveProjectChange();
         }
       }
 
@@ -1136,19 +1660,23 @@
       var category = document.getElementById('leaveCategorySelect').value;
       var permHrsGroup = document.getElementById('leavePermHrsGroup');
       var permHrsInput = document.getElementById('leavePermHrsInput');
+      var shiftVal = document.getElementById('leaveShiftSelect') ? document.getElementById('leaveShiftSelect').value : 'General';
+      var stdHrs = (shiftVal === 'General') ? 8.0 : 7.0;
 
       if (category === 'Permission' || category === 'HL') {
         permHrsGroup.classList.remove('d-none');
-        permHrsInput.value = category === 'HL' ? 4.0 : 2.0;
+        permHrsInput.value = category === 'HL' ? (stdHrs / 2.0) : 2.0;
       } else {
         permHrsGroup.classList.add('d-none');
-        permHrsInput.value = 8.0;
+        permHrsInput.value = stdHrs;
       }
     }
 
     function handleLeaveSubmit(e) {
       e.preventDefault();
       if (!currentUser) return;
+      var submitBtn = document.getElementById('submitLeaveBtn');
+      if (submitBtn && submitBtn.disabled) return;
 
       var dateVal = document.getElementById('leaveDateInput').value;
       var category = document.getElementById('leaveCategorySelect').value;
@@ -1156,7 +1684,6 @@
       var proofUrlInput = document.getElementById('leaveProofUrl').value;
       var proofFileInput = document.getElementById('leaveProofFile');
       var remarks = document.getElementById('leaveRemarksInput').value;
-      var submitBtn = document.getElementById('submitLeaveBtn');
 
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Uploading Proof...';
@@ -1192,14 +1719,25 @@
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Submitting...';
 
-      var activeClient = document.getElementById('leaveClientSelect') ? document.getElementById('leaveClientSelect').value : (currentUser.default_client || 'iMerit');
       var activeProj = document.getElementById('leaveProjectSelect') ? document.getElementById('leaveProjectSelect').value : (currentUser.default_project || 'Pravah');
+      var activeClient = document.getElementById('leaveClientSelect') ? document.getElementById('leaveClientSelect').value : '';
+      if (!activeClient && activeProj && clientMasterData) {
+        var matchL = clientMasterData.find(function (c) {
+          return String(c.project_name || '').trim().toLowerCase() === activeProj.trim().toLowerCase();
+        });
+        if (matchL) activeClient = matchL.client_name || '';
+      }
+      if (!activeClient) activeClient = currentUser.default_client || 'iMerit';
+
+      var shiftVal = document.getElementById('leaveShiftSelect') ? document.getElementById('leaveShiftSelect').value : ((activeShiftState && activeShiftState.shift_type) || (currentUser && currentUser.default_shift) || 'General');
 
       var payload = {
         emp_id: currentUser.emp_id,
         emp_name: currentUser.emp_name,
         email: currentUser.email,
         date: dateVal,
+        shift_type: shiftVal,
+        shift: shiftVal,
         leave_type: category,
         permission_hours: permHrs,
         proof_url: proofUrl,
@@ -1218,15 +1756,20 @@
             if (modal) modal.hide();
 
             if (res && res.success) {
-              var todayStr = new Date().toISOString().substring(0, 10);
+              var todayStr = getLocalTodayIso();
               if (dateVal === todayStr) {
-                var isFullDay = (category === 'PL' || category === 'UL' || category === 'ABSENT');
+                var isFullDay = (category === 'PL' || category === 'UL' || category === 'ABSENT' || category === 'WO' || category === 'HOLIDAY');
                 var isShortPerm = (category === 'PERM' || category === 'PERMISSION' || category === 'OD');
                 var permValue = isShortPerm ? (Number(permHrs) || 2.0) : 0.0;
+                var leaveValue = (typeof res.leave_hours !== 'undefined') ? Number(res.leave_hours) : (isFullDay ? 8 : (category === 'HL' ? 4 : 0));
                 if (isFullDay) {
                   activeShiftState = {
+                    log_id: res.log_id || (activeShiftState ? activeShiftState.log_id : ''),
                     shift_status: 'LEAVE_CLOSED',
                     attendance_status: category,
+                    is_leave: true,
+                    leave_hours: leaveValue || 8,
+                    shift_type: shiftVal,
                     shift_start_time: '--:--',
                     shift_end_time: '--:--',
                     total_shift_hours: 0,
@@ -1236,16 +1779,27 @@
                 } else {
                   if (!activeShiftState) {
                     activeShiftState = {
+                      log_id: res.log_id || '',
                       shift_status: res.shift_status || 'NOT_CLOCKED_IN',
                       attendance_status: (category === 'HL' ? 'HL' : 'Present'),
+                      is_leave: (typeof res.is_leave !== 'undefined') ? !!res.is_leave : (category === 'HL'),
+                      leave_hours: leaveValue,
+                      shift_type: shiftVal,
                       permission_hours: permValue,
                       proof_url: proofUrl
                     };
                   } else {
                     activeShiftState.permission_hours = permValue;
-                    if (category === 'HL') activeShiftState.attendance_status = 'HL';
+                    if (category === 'HL') {
+                      activeShiftState.attendance_status = 'HL';
+                      activeShiftState.is_leave = true;
+                      activeShiftState.leave_hours = leaveValue || 4;
+                    }
+                    if (shiftVal) activeShiftState.shift_type = shiftVal;
                     if (proofUrl) activeShiftState.proof_url = proofUrl;
-                    if (res.shift_status) activeShiftState.shift_status = res.shift_status;
+                    if (res.shift_status && activeShiftState.shift_status !== 'OPEN' && activeShiftState.shift_status !== 'CLOSED') {
+                      activeShiftState.shift_status = res.shift_status;
+                    }
                   }
                 }
                 syncUserShiftUI();
@@ -1279,9 +1833,10 @@
       }
     }
 
-    // Populate Client & Project Dropdowns (With Fail-Safe Master Fallback)
+    // Populate Client & Project Dropdowns (Auto-maps Client from Project Selection)
     function populateClientDropdowns() {
       var defaultMaster = [
+        { client_name: 'iMerit', project_name: 'AM-Ball', aht_minutes: 15, is_billable: true },
         { client_name: 'iMerit', project_name: 'Pravah', aht_minutes: 15, is_billable: true },
         { client_name: 'Innodata', project_name: 'LLM', aht_minutes: 20, is_billable: true },
         { client_name: 'Innodata', project_name: 'Bench / Waiting for Allocation', aht_minutes: 60, is_billable: false },
@@ -1293,30 +1848,95 @@
         clientMasterData = defaultMaster;
       }
 
-      var clients = [...new Set(clientMasterData.map(c => c.client_name))];
+      // Build unique project list with associated client
+      var projects = [];
+      var seenProjects = {};
+      clientMasterData.forEach(function (c) {
+        var pName = String(c.project_name || c.project || '').trim();
+        var clName = String(c.client_name || c.client || '').trim();
+        if (pName) {
+          var key = pName.toLowerCase().replace(/[\s\-_]/g, '') + '|||' + clName.toLowerCase().replace(/[\s\-_]/g, '');
+          if (!seenProjects[key]) {
+            seenProjects[key] = true;
+            projects.push({
+              project_name: pName,
+              client_name: clName
+            });
+          }
+        }
+      });
+      projects.sort(function (a, b) { return a.project_name.localeCompare(b.project_name); });
 
-      // Populate Task Client Dropdown
-      var taskClientSelect = document.getElementById('taskClientSelect');
-      if (taskClientSelect) {
-        taskClientSelect.innerHTML = '<option value="">-- Select Client --</option>';
-        clients.forEach(function (c) {
+      // Populate Task Project Dropdown
+      var taskProjSelect = document.getElementById('taskProjectSelect');
+      if (taskProjSelect) {
+        var prevTaskProj = taskProjSelect.value;
+        taskProjSelect.innerHTML = '<option value="">-- Select Project --</option>';
+        projects.forEach(function (p) {
           var opt = document.createElement('option');
-          opt.value = c;
-          opt.textContent = c;
-          taskClientSelect.appendChild(opt);
+          opt.value = p.project_name;
+          opt.setAttribute('data-client', p.client_name);
+          var dupCount = projects.filter(function (x) { return x.project_name.toLowerCase() === p.project_name.toLowerCase(); }).length;
+          if (dupCount > 1 && p.client_name) {
+            opt.textContent = p.project_name + ' (' + p.client_name + ')';
+          } else {
+            opt.textContent = p.project_name;
+          }
+          taskProjSelect.appendChild(opt);
         });
+
+        if (prevTaskProj) {
+          taskProjSelect.value = prevTaskProj;
+        } else if (currentUser && (currentUser.default_project || currentUser.project_name || currentUser.project)) {
+          var defP = currentUser.default_project || currentUser.project_name || currentUser.project;
+          var defC = currentUser.default_client || currentUser.client_name || currentUser.client || '';
+          var normDefP = defP.toLowerCase().replace(/[\s_-]/g, '');
+          var normDefC = defC.toLowerCase().replace(/[\s_-]/g, '');
+          var bestTaskIdx = -1;
+          for (var optIdx = 0; optIdx < taskProjSelect.options.length; optIdx++) {
+            var optP = taskProjSelect.options[optIdx].value.toLowerCase().replace(/[\s_-]/g, '');
+            var optC = String(taskProjSelect.options[optIdx].getAttribute('data-client') || '').toLowerCase().replace(/[\s_-]/g, '');
+            if (optP === normDefP && (!normDefC || optC === normDefC)) {
+              bestTaskIdx = optIdx;
+              break;
+            }
+            if (bestTaskIdx === -1 && optP === normDefP) bestTaskIdx = optIdx;
+          }
+          if (bestTaskIdx !== -1) taskProjSelect.selectedIndex = bestTaskIdx;
+        }
+        onTaskProjectChange();
       }
 
-      // Populate Leave Client Dropdown
-      var leaveClientSelect = document.getElementById('leaveClientSelect');
-      if (leaveClientSelect) {
-        leaveClientSelect.innerHTML = '<option value="">-- Select Client --</option>';
-        clients.forEach(function (c) {
+      // Populate Leave Project Dropdown
+      var leaveProjSelect = document.getElementById('leaveProjectSelect');
+      if (leaveProjSelect) {
+        var prevLeaveProj = leaveProjSelect.value;
+        leaveProjSelect.innerHTML = '<option value="">-- Select Project --</option>';
+        projects.forEach(function (p) {
           var opt = document.createElement('option');
-          opt.value = c;
-          opt.textContent = c;
-          leaveClientSelect.appendChild(opt);
+          opt.value = p.project_name;
+          opt.setAttribute('data-client', p.client_name);
+          var dupCount = projects.filter(function (x) { return x.project_name.toLowerCase() === p.project_name.toLowerCase(); }).length;
+          if (dupCount > 1 && p.client_name) {
+            opt.textContent = p.project_name + ' (' + p.client_name + ')';
+          } else {
+            opt.textContent = p.project_name;
+          }
+          leaveProjSelect.appendChild(opt);
         });
+
+        if (prevLeaveProj) {
+          leaveProjSelect.value = prevLeaveProj;
+        } else if (currentUser && (currentUser.default_project || currentUser.project_name || currentUser.project)) {
+          var defP = currentUser.default_project || currentUser.project_name || currentUser.project;
+          for (var optIdx = 0; optIdx < leaveProjSelect.options.length; optIdx++) {
+            if (leaveProjSelect.options[optIdx].value.toLowerCase().replace(/[\s_-]/g, '') === defP.toLowerCase().replace(/[\s_-]/g, '')) {
+              leaveProjSelect.selectedIndex = optIdx;
+              break;
+            }
+          }
+        }
+        onLeaveProjectChange();
       }
 
       // Populate Admin Client Dropdown
@@ -1330,7 +1950,7 @@
       var currentClient = clientSelect.value || 'ALL';
       clientSelect.innerHTML = '<option value="ALL">All Clients</option>';
 
-      var clients = [...new Set(clientMasterData.map(c => c.client_name))].sort();
+      var clients = [...new Set((clientMasterData || []).map(function (c) { return String(c && (c.client_name || c.client) || '').trim(); }).filter(Boolean))].sort();
       clients.forEach(function (c) {
         var opt = document.createElement('option');
         opt.value = c;
@@ -1338,47 +1958,63 @@
         clientSelect.appendChild(opt);
       });
       clientSelect.value = currentClient;
-      onAdminClientChange();
+      onAdminClientChange(true);
     }
 
-    function onLeaveClientChange() {
-      var clientName = document.getElementById('leaveClientSelect').value;
-      var projSelect = document.getElementById('leaveProjectSelect');
+    function onTaskProjectChange() {
+      var projSelect = document.getElementById('taskProjectSelect');
+      var clientSelect = document.getElementById('taskClientSelect');
+      var clientDisplay = document.getElementById('taskClientDisplay');
       if (!projSelect) return;
 
-      projSelect.innerHTML = '<option value="">-- Select Project --</option>';
-      var projects = clientMasterData.filter(c => c.client_name === clientName);
-      projects.forEach(function (p) {
-        var opt = document.createElement('option');
-        opt.value = p.project_name;
-        opt.textContent = p.project_name;
-        projSelect.appendChild(opt);
-      });
-    }
-
-    function onClientChange() {
-      var clientName = document.getElementById('taskClientSelect').value;
-      var projSelect = document.getElementById('taskProjectSelect');
-      if (projSelect) projSelect.innerHTML = '<option value="">-- Select Project --</option>';
-
-      if (!clientName) return;
-
-      var projects = clientMasterData.filter(c => c.client_name === clientName);
-      var uniqueProjs = [];
-      projects.forEach(function (p) {
-        if (uniqueProjs.indexOf(p.project_name) === -1) {
-          uniqueProjs.push(p.project_name);
-          var opt = document.createElement('option');
-          opt.value = p.project_name;
-          opt.textContent = p.project_name;
-          projSelect.appendChild(opt);
+      var selectedOpt = projSelect.options[projSelect.selectedIndex];
+      var clientName = '';
+      if (selectedOpt && selectedOpt.value) {
+        clientName = selectedOpt.getAttribute('data-client') || '';
+        if (!clientName && clientMasterData) {
+          var match = clientMasterData.find(function (c) {
+            return String(c.project_name || '').trim().toLowerCase() === selectedOpt.value.trim().toLowerCase();
+          });
+          if (match) clientName = match.client_name || '';
         }
-      });
+      }
+
+      if (clientSelect) clientSelect.value = clientName;
+      if (clientDisplay) {
+        clientDisplay.value = clientName ? clientName : '';
+        clientDisplay.placeholder = clientName ? clientName : 'Auto-mapped based on project';
+      }
     }
 
-    function onProjectChange() {
-      // Project selection hook
+    function onLeaveProjectChange() {
+      var projSelect = document.getElementById('leaveProjectSelect');
+      var clientSelect = document.getElementById('leaveClientSelect');
+      var clientDisplay = document.getElementById('leaveClientDisplay');
+      if (!projSelect) return;
+
+      var selectedOpt = projSelect.options[projSelect.selectedIndex];
+      var clientName = '';
+      if (selectedOpt && selectedOpt.value) {
+        clientName = selectedOpt.getAttribute('data-client') || '';
+        if (!clientName && clientMasterData) {
+          var match = clientMasterData.find(function (c) {
+            return String(c.project_name || '').trim().toLowerCase() === selectedOpt.value.trim().toLowerCase();
+          });
+          if (match) clientName = match.client_name || '';
+        }
+      }
+
+      if (clientSelect) clientSelect.value = clientName;
+      if (clientDisplay) {
+        clientDisplay.value = clientName ? clientName : '';
+        clientDisplay.placeholder = clientName ? clientName : 'Auto-mapped based on project';
+      }
     }
+
+    // Backwards-compatibility aliases
+    function onClientChange() { onTaskProjectChange(); }
+    function onLeaveClientChange() { onLeaveProjectChange(); }
+    function onProjectChange() { onTaskProjectChange(); }
 
     // Task Logging Submission & Editing
     var editingTaskLogId = null;
@@ -1387,9 +2023,20 @@
     function handleTaskSubmit(e) {
       e.preventDefault();
       if (!currentUser) return;
+      var taskBtn = document.getElementById('submitTaskBtn');
+      if (taskBtn && taskBtn.disabled) return;
 
-      var client = document.getElementById('taskClientSelect').value;
       var project = document.getElementById('taskProjectSelect').value;
+      var client = document.getElementById('taskClientSelect') ? document.getElementById('taskClientSelect').value : '';
+      if (!client && project && clientMasterData) {
+        var matchC = clientMasterData.find(function (c) {
+          return String(c.project_name || '').trim().toLowerCase() === project.trim().toLowerCase();
+        });
+        if (matchC) client = matchC.client_name || '';
+      }
+      if (!client && currentUser) {
+        client = currentUser.default_client || 'iMerit';
+      }
       var activityElem = document.getElementById('taskActivitySelect');
       var activityType = activityElem ? activityElem.value : 'Production';
       var hoursWorked = Number(document.getElementById('taskHoursWorkedInput').value) || 0;
@@ -1414,8 +2061,8 @@
         activity_type: activityType,
         actual_worked_hours: hoursWorked,
         hours_worked: hoursWorked,
-        work_start_time: startTimeObj.toISOString(),
-        work_end_time: now.toISOString(),
+        work_start_time: formatLocalDateTime(startTimeObj),
+        work_end_time: formatLocalDateTime(now),
         task_status: 'COMPLETED',
         user_remarks: remarks
       };
@@ -1432,9 +2079,10 @@
             if (btn) btn.disabled = false;
             cancelTaskEdit();
             if (res && res.success) {
-              reloadUserTasks();
-              if (typeof loadAdminDashboardData === 'function') {
-                loadAdminDashboardData();
+              reloadUserTasks(true);
+              var adminView = document.getElementById('adminViewContainer');
+              if (typeof loadAdminDashboardData === 'function' && adminView && adminView.style.display !== 'none') {
+                loadAdminDashboardData(true);
               }
             } else if (res && res.message) {
               alert('Error saving work log: ' + res.message);
@@ -1481,14 +2129,24 @@
 
       editingTaskLogId = taskLogId;
 
-      var clientSel = document.getElementById('taskClientSelect');
-      if (clientSel) {
-        clientSel.value = t.active_client || '';
-        onClientChange();
-      }
       var projSel = document.getElementById('taskProjectSelect');
       if (projSel) {
-        projSel.value = t.active_project || '';
+        var normProj = String(t.active_project || '').toLowerCase().replace(/[\s_-]/g, '');
+        var normClient = String(t.active_client || '').toLowerCase().replace(/[\s_-]/g, '');
+        var matchedIdx = -1;
+        for (var pi = 0; pi < projSel.options.length; pi++) {
+          var optProj = projSel.options[pi].value.toLowerCase().replace(/[\s_-]/g, '');
+          var optClient = String(projSel.options[pi].getAttribute('data-client') || '').toLowerCase().replace(/[\s_-]/g, '');
+          if (optProj === normProj && (!normClient || optClient === normClient)) {
+            matchedIdx = pi;
+            break;
+          }
+          if (matchedIdx === -1 && optProj === normProj) {
+            matchedIdx = pi;
+          }
+        }
+        if (matchedIdx !== -1) projSel.selectedIndex = matchedIdx;
+        onTaskProjectChange();
       }
       var actSel = document.getElementById('taskActivitySelect');
       if (actSel) {
@@ -1522,17 +2180,99 @@
       var cancelBtn = document.getElementById('cancelEditTaskBtn');
       if (cancelBtn) cancelBtn.classList.add('d-none');
 
-      // Re-apply default client & project
+      // Re-apply default project (client auto-maps)
       if (currentUser) {
-        var clientSelect = document.getElementById('taskClientSelect');
-        if (clientSelect && currentUser.client_name) {
-          clientSelect.value = currentUser.client_name;
-          onClientChange();
-          var projSelect = document.getElementById('taskProjectSelect');
-          if (projSelect && currentUser.project_name) {
-            projSelect.value = currentUser.project_name;
+        var defProj = currentUser.default_project || currentUser.project_name || '';
+        var projSelect = document.getElementById('taskProjectSelect');
+        if (projSelect && defProj) {
+          var defClient = currentUser.default_client || currentUser.client_name || '';
+          var normDefProj = defProj.toLowerCase().replace(/[\s_-]/g, '');
+          var normDefClient = defClient.toLowerCase().replace(/[\s_-]/g, '');
+          var matchedResetIdx = -1;
+          for (var ci = 0; ci < projSelect.options.length; ci++) {
+            var cProj = projSelect.options[ci].value.toLowerCase().replace(/[\s_-]/g, '');
+            var cClient = String(projSelect.options[ci].getAttribute('data-client') || '').toLowerCase().replace(/[\s_-]/g, '');
+            if (cProj === normDefProj && (!normDefClient || cClient === normDefClient)) {
+              matchedResetIdx = ci;
+              break;
+            }
+            if (matchedResetIdx === -1 && cProj === normDefProj) matchedResetIdx = ci;
           }
+          if (matchedResetIdx !== -1) projSelect.selectedIndex = matchedResetIdx;
+          onTaskProjectChange();
         }
+      }
+    }
+
+    // MINUTE TO HOUR CONVERSION & QUICK-APPLY HELPERS
+    function onMinuteConvertInput() {
+      var minsInput = document.getElementById('quickConvertMinutesInput');
+      var display = document.getElementById('quickConvertedHoursDisplay');
+      if (!minsInput || !display) return;
+      var mins = parseFloat(minsInput.value) || 0;
+      var hrs = mins > 0 ? (mins / 60) : 0;
+      display.textContent = hrs.toFixed(2) + 'h';
+    }
+
+    function applyCustomMinutes(mode) {
+      var minsInput = document.getElementById('quickConvertMinutesInput');
+      if (!minsInput) return;
+      var mins = parseFloat(minsInput.value) || 0;
+      if (mins <= 0) {
+        showConversionNotice('Enter minutes > 0', 'text-danger');
+        return;
+      }
+      var hrs = Math.round((mins / 60) * 100) / 100;
+      applyConvertedHours(hrs, mode);
+    }
+
+    function applyConvertedHours(hrs, mode) {
+      var input = document.getElementById('taskHoursWorkedInput');
+      if (!input) return;
+      mode = mode || 'set';
+      var valToAdd = parseFloat(hrs) || 0;
+      var finalVal = valToAdd;
+
+      if (mode === 'add') {
+        var current = parseFloat(input.value) || 0;
+        finalVal = Math.round((current + valToAdd) * 100) / 100;
+      }
+
+      input.value = finalVal.toFixed(2);
+
+      // Visual flash feedback on the input
+      input.classList.add('border-primary', 'bg-primary-subtle');
+      setTimeout(function () {
+        input.classList.remove('border-primary', 'bg-primary-subtle');
+      }, 600);
+
+      showConversionNotice(
+        mode === 'add' ? ('Added +' + valToAdd.toFixed(2) + 'h (Total: ' + finalVal.toFixed(2) + 'h)') : ('Set Hours Worked to ' + finalVal.toFixed(2) + 'h'),
+        'text-success'
+      );
+    }
+
+    function showConversionNotice(msg, colorClass) {
+      var msgElem = document.getElementById('quickConversionStatusMsg');
+      if (msgElem) {
+        msgElem.className = (colorClass || 'text-success') + ' fw-bold';
+        msgElem.textContent = msg;
+        setTimeout(function () {
+          if (msgElem.textContent === msg) msgElem.textContent = '';
+        }, 3000);
+      }
+    }
+
+    function toggleConversionTableCollapse() {
+      var container = document.getElementById('conversionTableContainer');
+      var icon = document.getElementById('toggleConversionTableIcon');
+      if (!container) return;
+      if (container.classList.contains('d-none')) {
+        container.classList.remove('d-none');
+        if (icon) icon.className = 'fa-solid fa-chevron-up';
+      } else {
+        container.classList.add('d-none');
+        if (icon) icon.className = 'fa-solid fa-chevron-down';
       }
     }
 
@@ -1544,9 +2284,10 @@
         google.script.run
           .withSuccessHandler(function (res) {
             if (res && res.success) {
-              reloadUserTasks();
-              if (typeof loadAdminDashboardData === 'function') {
-                loadAdminDashboardData();
+              reloadUserTasks(true);
+              var adminView = document.getElementById('adminViewContainer');
+              if (typeof loadAdminDashboardData === 'function' && adminView && adminView.style.display !== 'none') {
+                loadAdminDashboardData(true);
               }
             } else {
               alert('Failed to delete task log: ' + (res ? res.message : 'Unknown error'));
@@ -1562,12 +2303,25 @@
       }
     }
 
-    function reloadUserTasks() {
+    function reloadUserTasks(skipShiftSync) {
       if (!currentUser) return;
       var tbody = document.getElementById('userTasksTableBody');
       if (!tbody) return;
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
+        if (!skipShiftSync && !clockInSyncPending) {
+          // Live re-fetch today's shift state so manager sheet edits reflect immediately on portal refresh
+          google.script.run
+            .withSuccessHandler(function (shift) {
+              if (clockInSyncPending) return;
+              if (shift) {
+                activeShiftState = shift;
+                syncUserShiftUI();
+              }
+            })
+            .getActiveUserShiftState(currentUser.emp_id);
+        }
+
         google.script.run
           .withSuccessHandler(function (tasks) {
             renderUserTasks(tasks || []);
@@ -1590,7 +2344,8 @@
 
       if (!tasks || tasks.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No work logs recorded for current shift.</td></tr>';
-        if (document.getElementById('userTotalHoursLogged')) document.getElementById('userTotalHoursLogged').textContent = '0.00h';
+        if (document.getElementById('userTotalHoursLogged')) document.getElementById('userTotalHoursLogged').textContent = '0.00';
+        if (document.getElementById('userTotalTasksLogged')) document.getElementById('userTotalTasksLogged').textContent = '0';
         return;
       }
 
@@ -1600,37 +2355,45 @@
         var workedHrs = Number(t.actual_worked_hours) || 0;
         totalWorkedHrs += workedHrs;
 
-        var act = t.activity_type || 'Production';
+        var act = String(t.activity_type || 'Production');
         var badgeColor = 'bg-primary-subtle text-primary border border-primary-subtle';
         if (act === 'Production') badgeColor = 'bg-success-subtle text-success border border-success-subtle';
+        else if (act === 'Support') badgeColor = 'bg-info-subtle text-info-emphasis border border-info-subtle';
         else if (act === 'Client Meeting') badgeColor = 'bg-info-subtle text-info border border-info-subtle';
         else if (act === 'Internal Meeting') badgeColor = 'bg-primary-subtle text-primary border border-primary-subtle';
         else if (act === 'Training (Material Go-Through)') badgeColor = 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
         else if (act === 'Idle') badgeColor = 'bg-secondary-subtle text-secondary border border-secondary-subtle';
         else if (act === 'Down Time') badgeColor = 'bg-danger-subtle text-danger border border-danger-subtle';
 
-        var remarksText = t.user_remarks ? t.user_remarks : '<span class="text-muted">--</span>';
+        var remarksText = t.user_remarks ? escapeHtml(t.user_remarks) : '<span class="text-muted">--</span>';
+        var safeTaskIdAttr = escapeHtmlAttr(t.task_log_id || '');
+        var safeClient = escapeHtml(t.active_client || 'General');
+        var safeProject = escapeHtml(t.active_project || 'Standard');
+        var safeAct = escapeHtml(act);
 
         var tr = document.createElement('tr');
         tr.innerHTML = `
           <td class="text-center fw-bold text-muted">${idx + 1}</td>
           <td>
-            <div class="fw-bold text-dark">${t.active_client || 'General'}</div>
-            <small class="text-muted">${t.active_project || 'Standard'}</small>
+            <div class="fw-bold text-dark">${safeClient}</div>
+            <small class="text-muted">${safeProject}</small>
           </td>
-          <td><span class="badge ${badgeColor}">${act}</span></td>
+          <td><span class="badge ${badgeColor}">${safeAct}</span></td>
           <td class="fw-bold text-primary">${workedHrs.toFixed(2)} hrs</td>
           <td class="small text-muted" style="max-width: 250px;">${remarksText}</td>
           <td class="text-center">
-            <button onclick="editUserTask('${t.task_log_id}')" class="btn btn-outline-primary btn-sm py-0 px-2 me-1" title="Edit Entry"><i class="fa-solid fa-pen"></i></button>
-            <button onclick="deleteUserTask('${t.task_log_id}')" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete Entry"><i class="fa-solid fa-trash"></i></button>
+            <button onclick="editUserTask('${safeTaskIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-2 me-1" title="Edit Entry"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="deleteUserTask('${safeTaskIdAttr}')" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete Entry"><i class="fa-solid fa-trash"></i></button>
           </td>
         `;
         tbody.appendChild(tr);
       });
 
       if (document.getElementById('userTotalHoursLogged')) {
-        document.getElementById('userTotalHoursLogged').textContent = totalWorkedHrs.toFixed(2) + 'h';
+        document.getElementById('userTotalHoursLogged').textContent = totalWorkedHrs.toFixed(2);
+      }
+      if (document.getElementById('userTotalTasksLogged')) {
+        document.getElementById('userTotalTasksLogged').textContent = String(tasks.length);
       }
 
       if (tfoot) {
@@ -1743,7 +2506,7 @@
 
     function navigateAdminDate(delta) {
       var dateInput = document.getElementById('adminFilterDate');
-      var curVal = dateInput && dateInput.value ? dateInput.value : new Date().toISOString().substring(0, 10);
+      var curVal = dateInput && dateInput.value ? dateInput.value : getLocalTodayIso();
       var parts = curVal.split('-');
       var y = parseInt(parts[0], 10);
       var m = parseInt(parts[1], 10) - 1;
@@ -1766,11 +2529,11 @@
 
     function setAdminDateToday() {
       var dateInput = document.getElementById('adminFilterDate');
-      if (dateInput) dateInput.value = new Date().toISOString().substring(0, 10);
+      if (dateInput) dateInput.value = getLocalTodayIso();
       loadAdminDashboardData();
     }
 
-    function onAdminClientChange() {
+    function onAdminClientChange(skipReload) {
       var clientSelect = document.getElementById('adminFilterClient');
       var projSelect = document.getElementById('adminFilterProject');
       if (!projSelect) return;
@@ -1781,10 +2544,16 @@
       projSelect.innerHTML = '<option value="ALL">All Projects</option>';
       if (clientMasterData && clientMasterData.length > 0) {
         var projects = [];
+        var seenCleanProjects = {};
         clientMasterData.forEach(function (cp) {
-          if (clientVal === 'ALL' || String(cp.client_name || '').toUpperCase() === clientVal.toUpperCase()) {
-            if (cp.project_name && projects.indexOf(cp.project_name) === -1) {
-              projects.push(cp.project_name);
+          var cpClientClean = String(cp.client_name || '').toUpperCase().replace(/[\s\-_]/g, '');
+          var filterClientClean = clientVal.toUpperCase().replace(/[\s\-_]/g, '');
+          if (clientVal === 'ALL' || cpClientClean === filterClientClean) {
+            var rawP = String(cp.project_name || '').trim();
+            var cleanP = rawP.toUpperCase().replace(/[\s\-_]/g, '');
+            if (rawP && !seenCleanProjects[cleanP]) {
+              seenCleanProjects[cleanP] = true;
+              projects.push(rawP);
             }
           }
         });
@@ -1800,7 +2569,9 @@
           projSelect.value = 'ALL';
         }
       }
-      loadAdminDashboardData();
+      if (!skipReload) {
+        loadAdminDashboardData();
+      }
     }
 
     function filterAdminStaffTable() {
@@ -1821,7 +2592,7 @@
       var dateElem = document.getElementById('adminFilterDate');
       var dateVal = dateElem ? dateElem.value : '';
       if (!dateVal) {
-        dateVal = new Date().toISOString().substring(0, 10);
+        dateVal = getLocalTodayIso();
         if (dateElem) dateElem.value = dateVal;
       }
       var clientElem = document.getElementById('adminFilterClient');
@@ -1854,7 +2625,7 @@
           tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading Consolidated Dashboard...</td></tr>';
         }
         if (refTbody) {
-          refTbody.innerHTML = '<tr><td colspan="13" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading Executive Productivity Summary...</td></tr>';
+          refTbody.innerHTML = '<tr><td colspan="17" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading Executive Productivity Summary...</td></tr>';
         }
       }
 
@@ -1905,16 +2676,19 @@
           },
           summaryTable: {
             columns: [
-              'Month', 'Project Name', 'Prod Head Count', 'Support Head Count',
-              'Total Available Production Hrs', 'Active production Hours', 'Training (Client + Internal)',
-              'Idle', 'Down Time', 'Meeting (Client + Internal)', 'Leave',
-              'Production Utilization %', 'Non Productive Hours %'
+              'Month', 'Project Name', 'Days', 'Prod Head Count', 'Present HC', 'Leave HC',
+              'Support Head Count', 'Total Available Production Hrs', 'Active production Hours',
+              'Training (Client + Internal)', 'Idle', 'Down Time', 'Meeting (Client + Internal)',
+              'Leave', 'Defficit/Surpluse Hrs', 'Production Utilization %', 'Non Productive Hours %'
             ],
             rows: [
               {
                 period: 'Aug',
                 projectName: 'iMerit - AMBALL',
+                days: 31,
                 prodHeadCount: 45,
+                presentHeadCount: 41,
+                leaveHeadCount: 4,
                 supportHeadCount: 6,
                 totalAvailableProdHrs: 3038,
                 activeProductionHrs: 589.9,
@@ -1923,13 +2697,17 @@
                 downTimeHrs: 0,
                 meetingHrs: 651,
                 leaveHrs: 378,
+                deficitSurplusHrs: 0,
                 productionUtilizationPct: 19.42,
                 nonProductiveHoursPct: 68.14
               },
               {
                 period: 'Sep',
                 projectName: 'iMerit - AMBALL',
+                days: 30,
                 prodHeadCount: 50,
+                presentHeadCount: 46,
+                leaveHeadCount: 4,
                 supportHeadCount: 9,
                 totalAvailableProdHrs: 9667,
                 activeProductionHrs: 4224.49,
@@ -1938,13 +2716,17 @@
                 downTimeHrs: 0,
                 meetingHrs: 1381,
                 leaveHrs: 889,
+                deficitSurplusHrs: 0,
                 productionUtilizationPct: 43.70,
                 nonProductiveHoursPct: 47.10
               },
               {
                 period: 'Oct',
                 projectName: 'iMerit - AMBALL',
+                days: 31,
                 prodHeadCount: 46,
+                presentHeadCount: 42,
+                leaveHeadCount: 4,
                 supportHeadCount: 9,
                 totalAvailableProdHrs: 8218,
                 activeProductionHrs: 3150.17,
@@ -1953,13 +2735,17 @@
                 downTimeHrs: 0,
                 meetingHrs: 1761,
                 leaveHrs: 553,
+                deficitSurplusHrs: 0,
                 productionUtilizationPct: 38.33,
                 nonProductiveHoursPct: 54.94
               },
               {
                 period: 'Nov till 3th',
                 projectName: 'iMerit - AMBALL',
+                days: 3,
                 prodHeadCount: 46,
+                presentHeadCount: 44,
+                leaveHeadCount: 2,
                 supportHeadCount: 8,
                 totalAvailableProdHrs: 966,
                 activeProductionHrs: 271.83,
@@ -1968,6 +2754,7 @@
                 downTimeHrs: 0,
                 meetingHrs: 207,
                 leaveHrs: 42,
+                deficitSurplusHrs: 0,
                 productionUtilizationPct: 28.14,
                 nonProductiveHoursPct: 67.51
               }
@@ -1975,8 +2762,11 @@
             total: {
               period: 'Total',
               projectName: '',
-              prodHeadCount: 46.75,
-              supportHeadCount: 8,
+              days: 95,
+              prodHeadCount: 187,
+              presentHeadCount: 173,
+              leaveHeadCount: 14,
+              supportHeadCount: 32,
               totalAvailableProdHrs: 21889,
               activeProductionHrs: 8236.39,
               trainingHrs: 3563.5,
@@ -1984,6 +2774,7 @@
               downTimeHrs: 0,
               meetingHrs: 4000,
               leaveHrs: 1862,
+              deficitSurplusHrs: 0,
               productionUtilizationPct: 37.63,
               nonProductiveHoursPct: 62.37
             }
@@ -2019,7 +2810,7 @@
       try {
         if (!data || !data.summary) return;
 
-        // Populate Client Filter options and cache client master
+        // Populate Client & Project Filter options and cache client master
         if (data.clientMaster && data.clientMaster.length > 0) {
           clientMasterData = data.clientMaster;
           var clientSelect = document.getElementById('adminFilterClient');
@@ -2037,6 +2828,29 @@
               clientSelect.appendChild(opt);
             });
           }
+          var projSelectFilter = document.getElementById('adminFilterProject');
+          if (projSelectFilter && projSelectFilter.options.length <= 1 && typeof onAdminClientChange === 'function') {
+            onAdminClientChange(true);
+          }
+        }
+
+        // Sync any additional team names into #adminFilterTeam without resetting active selection
+        var teamSelect = document.getElementById('adminFilterTeam');
+        if (teamSelect && Array.isArray(data.employeeStatusList)) {
+          var existingTeams = {};
+          for (var ti = 0; ti < teamSelect.options.length; ti++) {
+            existingTeams[String(teamSelect.options[ti].value || '').trim().toLowerCase()] = true;
+          }
+          data.employeeStatusList.forEach(function (emp) {
+            var tName = String((emp && emp.team) || '').trim();
+            if (tName && !existingTeams[tName.toLowerCase()]) {
+              existingTeams[tName.toLowerCase()] = true;
+              var tOpt = document.createElement('option');
+              tOpt.value = tName;
+              tOpt.textContent = tName;
+              teamSelect.appendChild(tOpt);
+            }
+          });
         }
 
         // Dynamically update Google Sheet anchor URL if provided
@@ -2109,17 +2923,26 @@
           var rows = sumTable.rows || [];
 
           if (rows.length === 0) {
-            refTbody.innerHTML = '<tr><td colspan="13" class="text-center py-4 text-muted">No productivity records found matching active filter criteria.</td></tr>';
+            refTbody.innerHTML = '<tr><td colspan="17" class="text-center py-4 text-muted">No productivity records found matching active filter criteria.</td></tr>';
           } else {
             rows.forEach(function (r) {
               var tr = document.createElement('tr');
               var utilVal = Number(r.productionUtilizationPct) || 0;
               var nonProdVal = Number(r.nonProductiveHoursPct) || 0;
               var utilColor = utilVal >= 50 ? '#059669' : (utilVal >= 30 ? '#d97706' : '#dc2626');
+
+              var presentDisplay = (r.presentHeadCount !== undefined && r.presentHeadCount !== null && r.presentHeadCount !== 0) ? r.presentHeadCount : '';
+              var leaveHCDisplay = (r.leaveHeadCount !== undefined && r.leaveHeadCount !== null && r.leaveHeadCount !== 0) ? r.leaveHeadCount : '';
+              var daysVal = r.days !== undefined ? r.days : 0;
+              var defSurplusVal = r.deficitSurplusHrs !== undefined ? r.deficitSurplusHrs : 0;
+
               tr.innerHTML = `
-                <td class="fw-bold">${r.period || ''}</td>
-                <td class="text-start fw-semibold">${r.projectName || ''}</td>
-                <td>${r.prodHeadCount !== undefined ? r.prodHeadCount : 0}</td>
+                <td class="fw-bold">${escapeHtml(r.period || '')}</td>
+                <td class="text-start fw-semibold">${escapeHtml(r.projectName || '')}</td>
+                <td>${daysVal}</td>
+                <td class="fw-bold">${r.prodHeadCount !== undefined ? r.prodHeadCount : 0}</td>
+                <td>${presentDisplay}</td>
+                <td>${leaveHCDisplay}</td>
                 <td>${r.supportHeadCount !== undefined ? r.supportHeadCount : 0}</td>
                 <td class="fw-bold">${r.totalAvailableProdHrs !== undefined ? r.totalAvailableProdHrs : 0}</td>
                 <td>${r.activeProductionHrs !== undefined ? r.activeProductionHrs : 0}</td>
@@ -2127,7 +2950,8 @@
                 <td>${r.idleHrs !== undefined ? r.idleHrs : 0}</td>
                 <td>${r.downTimeHrs || 0}</td>
                 <td>${r.meetingHrs !== undefined ? r.meetingHrs : 0}</td>
-                <td class="text-danger fw-bold">${r.leaveHrs !== undefined ? r.leaveHrs : 0}</td>
+                <td class="${(Number(r.leaveHrs) > 0) ? 'text-danger fw-bold' : ''}">${r.leaveHrs !== undefined ? r.leaveHrs : 0}</td>
+                <td class="fw-bold">${defSurplusVal}</td>
                 <td class="fw-bold" style="color: ${utilColor};">${utilVal.toFixed(2)}%</td>
                 <td class="fw-bold" style="color: #4b5563;">${nonProdVal.toFixed(2)}%</td>
               `;
@@ -2139,11 +2963,19 @@
               var totUtilVal = Number(tot.productionUtilizationPct) || 0;
               var totNonProdVal = Number(tot.nonProductiveHoursPct) || 0;
               var totUtilColor = totUtilVal >= 50 ? '#059669' : (totUtilVal >= 30 ? '#d97706' : '#dc2626');
+              var totPresentDisplay = (tot.presentHeadCount !== undefined && tot.presentHeadCount !== null && tot.presentHeadCount !== 0) ? tot.presentHeadCount : '';
+              var totLeaveHCDisplay = (tot.leaveHeadCount !== undefined && tot.leaveHeadCount !== null && tot.leaveHeadCount !== 0) ? tot.leaveHeadCount : '';
+              var totDaysVal = tot.days !== undefined ? tot.days : 0;
+              var totDefSurplusVal = tot.deficitSurplusHrs !== undefined ? tot.deficitSurplusHrs : 0;
+
               refTfoot.innerHTML = `
                 <tr class="total-row">
                   <td class="fw-bold">Total</td>
                   <td></td>
+                  <td class="fw-bold">${totDaysVal}</td>
                   <td class="fw-bold">${tot.prodHeadCount !== undefined ? tot.prodHeadCount : 0}</td>
+                  <td class="fw-bold">${totPresentDisplay}</td>
+                  <td class="fw-bold">${totLeaveHCDisplay}</td>
                   <td class="fw-bold">${tot.supportHeadCount !== undefined ? tot.supportHeadCount : 0}</td>
                   <td class="fw-bold">${tot.totalAvailableProdHrs !== undefined ? tot.totalAvailableProdHrs : 0}</td>
                   <td class="fw-bold">${tot.activeProductionHrs !== undefined ? tot.activeProductionHrs : 0}</td>
@@ -2151,7 +2983,8 @@
                   <td class="fw-bold">${tot.idleHrs !== undefined ? tot.idleHrs : 0}</td>
                   <td class="fw-bold">${tot.downTimeHrs || 0}</td>
                   <td class="fw-bold">${tot.meetingHrs !== undefined ? tot.meetingHrs : 0}</td>
-                  <td class="fw-bold text-danger">${tot.leaveHrs !== undefined ? tot.leaveHrs : 0}</td>
+                  <td class="fw-bold ${(Number(tot.leaveHrs) > 0) ? 'text-danger' : ''}">${tot.leaveHrs !== undefined ? tot.leaveHrs : 0}</td>
+                  <td class="fw-bold">${totDefSurplusVal}</td>
                   <td class="fw-bold" style="color: ${totUtilColor};">${totUtilVal.toFixed(2)}%</td>
                   <td class="fw-bold" style="color: #4b5563;">${totNonProdVal.toFixed(2)}%</td>
                 </tr>
@@ -2185,7 +3018,7 @@
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="small fw-bold text-dark">
                     <span class="d-inline-block rounded-circle me-1.5" style="width: 10px; height: 10px; background-color: ${color};"></span>
-                    ${item.activity}
+                    ${escapeHtml(item.activity)}
                   </span>
                   <span class="small text-muted">
                     <strong class="text-dark">${item.hours.toFixed(2)} hrs</strong> (${item.percentage}%)
@@ -2211,7 +3044,7 @@
             clientList.forEach(function (c) {
               var tr = document.createElement('tr');
               tr.innerHTML = `
-                <td><span class="fw-bold text-dark">${c.client}</span></td>
+                <td><span class="fw-bold text-dark">${escapeHtml(c.client)}</span></td>
                 <td class="text-end fw-bold text-primary">${c.hours.toFixed(2)} hrs</td>
                 <td class="text-end"><span class="badge bg-light text-secondary border">${c.percentage}%</span></td>
               `;
@@ -2231,8 +3064,8 @@
             projList.forEach(function (p) {
               var tr = document.createElement('tr');
               tr.innerHTML = `
-                <td><span class="fw-bold text-dark">${p.project}</span></td>
-                <td><span class="badge bg-light text-muted border">${p.client}</span></td>
+                <td><span class="fw-bold text-dark">${escapeHtml(p.project)}</span></td>
+                <td><span class="badge bg-light text-muted border">${escapeHtml(p.client)}</span></td>
                 <td class="text-end fw-bold text-primary">${p.hours.toFixed(2)} hrs</td>
                 <td class="text-end"><span class="badge bg-light text-secondary border">${p.percentage}%</span></td>
               `;
@@ -2280,7 +3113,16 @@
                 statusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Leave</span>';
               }
 
-              var shiftBadge = `<span class="badge bg-light text-primary border me-1" style="font-size:0.75rem;"><i class="fa-solid fa-clock me-1"></i>${emp.shift_type || 'General'}</span>`;
+              var safeEmpId = escapeHtml(emp.emp_id || '');
+              var safeEmpIdAttr = escapeHtmlAttr(String(emp.emp_id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+              var safeEmpName = escapeHtml(emp.emp_name || '');
+              var safeEmpNameAttr = escapeHtmlAttr(emp.emp_name || '');
+              var safeTeam = escapeHtml(emp.team || 'Annotation');
+              var safePrimClient = escapeHtml(emp.primary_client || 'General');
+              var safePrimProj = escapeHtml(emp.primary_project || 'Standard');
+              var safeShiftType = escapeHtml(emp.shift_type || 'General');
+
+              var shiftBadge = `<span class="badge bg-light text-primary border me-1 cursor-pointer" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}', 'Shift_Update')" style="font-size:0.75rem; cursor:pointer;" title="Click to modify shift for ${safeEmpNameAttr}"><i class="fa-solid fa-clock me-1"></i>${safeShiftType} <i class="fa-solid fa-pencil ms-0.5" style="font-size:0.6rem;"></i></span>`;
               var periodDaysText = (data.period !== 'day') ? `<div class="small text-muted mt-0.5">${emp.days_worked || 0}d worked</div>` : '';
 
               // Mini Activity Breakdown Badges
@@ -2308,12 +3150,17 @@
               tr.innerHTML = `
                 <td class="text-center text-muted fw-bold">${idx + 1}</td>
                 <td>
-                  <div class="fw-bold text-dark">${emp.emp_name}</div>
-                  <div class="small text-muted">${emp.emp_id} • <span class="badge bg-light text-muted border">${emp.team || 'Annotation'}</span></div>
+                  <div class="fw-bold text-dark">${safeEmpName}</div>
+                  <div class="small text-muted">${safeEmpId} • <span class="badge bg-light text-muted border">${safeTeam}</span></div>
                 </td>
-                <td>
-                  <div class="fw-semibold text-dark">${emp.primary_client || 'General'}</div>
-                  <small class="text-muted">${emp.primary_project || 'Standard'}</small>
+                <td onclick="openAdminAssignmentModal('${safeEmpIdAttr}')" style="cursor: pointer;" title="Click to change Client / Project">
+                  <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div>
+                      <div class="fw-semibold text-dark">${safePrimClient}</div>
+                      <small class="text-muted">${safePrimProj}</small>
+                    </div>
+                    <i class="fa-solid fa-pen-to-square text-primary opacity-75 small"></i>
+                  </div>
                 </td>
                 <td>
                   <div class="d-flex flex-column gap-1">
@@ -2328,16 +3175,19 @@
                 <td>${breakdownHtml}</td>
                 <td class="text-center">
                   <div class="d-inline-flex align-items-center gap-1">
-                    <button onclick="inspectEmpWorkLogs('${emp.emp_id}')" class="btn btn-outline-primary btn-sm py-0 px-2" title="Inspect Work Logs">
+                    <button onclick="inspectEmpWorkLogs('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-2" title="Inspect Work Logs">
                       <i class="fa-solid fa-list-check me-1"></i>Logs (${emp.tasks_count || (emp.tasks ? emp.tasks.length : 0)})
                     </button>
+                    <button type="button" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-1.5" style="font-size: 0.72rem; font-weight: 600;" title="Modify Shift or Record Attendance/Leave for ${safeEmpNameAttr}">
+                      <i class="fa-solid fa-user-pen me-1"></i>Edit
+                    </button>
                     <div class="btn-group btn-group-sm" role="group">
-                      <button type="button" onclick="quickToggleScheduleStatus('${emp.emp_id}', 'WO')" 
+                      <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'WO')" 
                               class="btn ${isWO ? 'btn-secondary text-white' : 'btn-outline-secondary'} py-0 px-1.5" 
                               style="font-size: 0.72rem; font-weight: 700;" title="${isWO ? 'Click to clear Week Off' : 'Set Week Off (WO)'}">
                         WO
                       </button>
-                      <button type="button" onclick="quickToggleScheduleStatus('${emp.emp_id}', 'HOLIDAY')" 
+                      <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'HOLIDAY')" 
                               class="btn ${isHol ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'} py-0 px-1.5" 
                               style="font-size: 0.72rem; font-weight: 700;" title="${isHol ? 'Click to clear Holiday' : 'Set Holiday'}">
                         HOL
@@ -2366,7 +3216,7 @@
         console.error('renderAdminDashboard Error:', renderErr);
         var staffBodyErr = document.getElementById('adminStaffTableBody');
         if (staffBodyErr) {
-          staffBodyErr.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4"><i class="fa-solid fa-triangle-exclamation me-2"></i>Error rendering consolidated dashboard: ${renderErr ? renderErr.message : 'Unknown Error'}</td></tr>`;
+          staffBodyErr.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4"><i class="fa-solid fa-triangle-exclamation me-2"></i>Error rendering consolidated dashboard: ${escapeHtml(renderErr ? renderErr.message : 'Unknown Error')}</td></tr>`;
         }
       }
     }
@@ -2399,7 +3249,7 @@
         var workLogs = Number(emp.total_task_hours || emp.actual_worked_hours) || 0;
         var leaveHrs = Number(emp.leave_hours) || 0;
         badgesElem.innerHTML = `
-          <span class="badge bg-light text-dark border">Shift: <strong>${emp.shift_type || 'General'}</strong></span>
+          <span class="badge bg-light text-dark border">Shift: <strong>${escapeHtml(emp.shift_type || 'General')}</strong></span>
           <span class="badge bg-light text-dark border">Days Worked: <strong>${emp.days_worked || 0}</strong></span>
           ${leaveHrs > 0 ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Leave: <strong>${leaveHrs.toFixed(2)}h</strong></span>` : ''}
           <span class="badge bg-info-subtle text-info border border-info-subtle">Net Shift: <strong>${netShift.toFixed(2)}h</strong></span>
@@ -2438,14 +3288,14 @@
           var tr = document.createElement('tr');
           tr.innerHTML = `
             <td class="text-center text-muted fw-bold">${idx + 1}</td>
-            <td><small class="text-muted">${dateDisplay}</small></td>
+            <td><small class="text-muted">${escapeHtml(dateDisplay)}</small></td>
             <td>
-              <div class="fw-bold text-dark">${t.active_client || 'General'}</div>
-              <small class="text-muted">${t.active_project || 'Standard'}</small>
+              <div class="fw-bold text-dark">${escapeHtml(t.active_client || 'General')}</div>
+              <small class="text-muted">${escapeHtml(t.active_project || 'Standard')}</small>
             </td>
-            <td><span class="badge ${badgeClass}">${act}</span></td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(act)}</span></td>
             <td class="fw-bold text-primary text-end">${hrs.toFixed(2)} hrs</td>
-            <td class="small text-muted" style="max-width: 250px;">${t.user_remarks || '--'}</td>
+            <td class="small text-muted" style="max-width: 250px;">${t.user_remarks ? escapeHtml(t.user_remarks) : '--'}</td>
           `;
           tbody.appendChild(tr);
         });
@@ -2481,7 +3331,7 @@
       // Break-time logging removed
     }
 
-    function openManagerManualAttendanceModal() {
+    function openManagerManualAttendanceModal(preselectedEmpId, preferredCategory) {
       var selectElem = document.getElementById('adminManualEmpSelect');
       if (selectElem && adminDataCache && adminDataCache.employeeStatusList) {
         selectElem.innerHTML = '<option value="">-- Select Associate --</option>';
@@ -2493,9 +3343,22 @@
         });
       }
 
+      if (preselectedEmpId && selectElem) {
+        selectElem.value = preselectedEmpId;
+      }
+
       var dateElem = document.getElementById('adminManualDate');
       var filterDate = document.getElementById('adminFilterDate');
-      if (dateElem) dateElem.value = filterDate ? filterDate.value : new Date().toISOString().substring(0, 10);
+      if (dateElem) dateElem.value = filterDate ? filterDate.value : getLocalTodayIso();
+
+      // Auto-sync shift dropdown based on selected associate
+      onAdminManualEmpChange();
+
+      if (preferredCategory) {
+        var catElem = document.getElementById('adminManualCategory');
+        if (catElem) catElem.value = preferredCategory;
+      }
+      onAdminManualCategoryChange();
 
       var modalElem = document.getElementById('adminManualAttendanceModal');
       if (modalElem) {
@@ -2504,9 +3367,49 @@
       }
     }
 
+    function onAdminManualEmpChange() {
+      var empId = document.getElementById('adminManualEmpSelect') ? document.getElementById('adminManualEmpSelect').value : '';
+      var shiftSelect = document.getElementById('adminManualShiftSelect');
+      var shiftHint = document.getElementById('adminManualShiftHint');
+      if (!shiftSelect) return;
+
+      if (!empId) {
+        shiftSelect.value = 'General';
+        if (shiftHint) shiftHint.textContent = 'Standard 8.0h';
+        return;
+      }
+
+      var emp = (adminDataCache && adminDataCache.employeeStatusList) ? adminDataCache.employeeStatusList.find(function (e) {
+        return String(e.emp_id).trim().toUpperCase() === String(empId).trim().toUpperCase();
+      }) : null;
+
+      var currentShift = (emp && emp.shift_type) ? emp.shift_type : 'General';
+      var normShift = 'General';
+      var sLower = currentShift.toLowerCase();
+      if (sLower === '1st' || sLower.indexOf('1st') !== -1) normShift = '1st';
+      else if (sLower === 'afternoon' || sLower.indexOf('afternoon') !== -1) normShift = 'Afternoon';
+      else if (sLower === '2nd' || sLower.indexOf('2nd') !== -1) normShift = '2nd';
+
+      shiftSelect.value = normShift;
+      onAdminManualShiftChange();
+    }
+
+    function onAdminManualShiftChange() {
+      var shiftSelect = document.getElementById('adminManualShiftSelect');
+      var shiftHint = document.getElementById('adminManualShiftHint');
+      if (!shiftSelect) return;
+      var val = shiftSelect.value;
+      var hrs = (val === 'General') ? '8.0h' : '7.0h';
+      if (shiftHint) {
+        shiftHint.textContent = val + ' (' + hrs + ')';
+      }
+    }
+
     function onAdminManualCategoryChange() {
       var cat = document.getElementById('adminManualCategory') ? document.getElementById('adminManualCategory').value : '';
       var permGroup = document.getElementById('adminManualPermGroup');
+      var remarksElem = document.getElementById('adminManualRemarks');
+
       if (permGroup) {
         if (cat === 'Permission') {
           permGroup.classList.remove('d-none');
@@ -2514,25 +3417,329 @@
           permGroup.classList.add('d-none');
         }
       }
+
+      if (remarksElem) {
+        if (cat === 'Shift_Update') {
+          remarksElem.placeholder = 'e.g. Employee forgot to log shift / reassigned to morning 1st shift';
+          remarksElem.required = false;
+        } else if (cat === 'Present') {
+          remarksElem.placeholder = 'Reason for manual present override / resetting leave...';
+          remarksElem.required = true;
+        } else {
+          remarksElem.placeholder = 'Reason for attendance/leave entry...';
+          remarksElem.required = true;
+        }
+      }
+    }
+
+    function openAdminAssignmentModal(preselectedEmpId) {
+      var modalElem = document.getElementById('adminEditAssignmentModal');
+      if (!modalElem) return;
+
+      var empSel = document.getElementById('adminAssignEmpSelect');
+      var list = (typeof adminDataCache !== 'undefined' && adminDataCache && Array.isArray(adminDataCache.employeeStatusList))
+        ? adminDataCache.employeeStatusList
+        : [];
+
+      if (empSel) {
+        if (list.length === 0) {
+          empSel.innerHTML = '<option value="">-- No Associates Loaded --</option>';
+        } else {
+          empSel.innerHTML = list.map(function (emp) {
+            var eid = String(emp.emp_id || '').trim();
+            var ename = String(emp.emp_name || eid).trim();
+            var eteam = String(emp.team || '').trim();
+            var label = ename + ' (' + eid + ')' + (eteam ? ' - ' + eteam : '');
+            return '<option value="' + escapeHtmlAttr(eid) + '">' + escapeHtml(label) + '</option>';
+          }).join('');
+          if (preselectedEmpId) {
+            var targetId = String(preselectedEmpId).trim();
+            for (var i = 0; i < empSel.options.length; i++) {
+              if (empSel.options[i].value.toLowerCase() === targetId.toLowerCase()) {
+                empSel.value = empSel.options[i].value;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      var dateEl = document.getElementById('adminAssignDate');
+      var filterDateEl = document.getElementById('adminFilterDate');
+      if (dateEl) {
+        dateEl.value = (filterDateEl && filterDateEl.value) ? filterDateEl.value : getLocalTodayIso();
+      }
+
+      var logsCb = document.getElementById('adminAssignUpdateLogs');
+      if (logsCb) logsCb.checked = false;
+
+      onAdminAssignEmpChange();
+
+      bootstrap.Modal.getOrCreateInstance(modalElem).show();
+    }
+
+    function onAdminAssignEmpChange() {
+      var empSel = document.getElementById('adminAssignEmpSelect');
+      var clientSel = document.getElementById('adminAssignClientSelect');
+      if (!clientSel) return;
+
+      var empId = empSel ? String(empSel.value || '').trim() : '';
+      var emp = null;
+      if (typeof adminDataCache !== 'undefined' && adminDataCache && Array.isArray(adminDataCache.employeeStatusList)) {
+        for (var i = 0; i < adminDataCache.employeeStatusList.length; i++) {
+          if (String(adminDataCache.employeeStatusList[i].emp_id || '').trim().toLowerCase() === empId.toLowerCase()) {
+            emp = adminDataCache.employeeStatusList[i];
+            break;
+          }
+        }
+      }
+
+      var curClient = emp ? String(emp.primary_client || '').trim() : '';
+      var curProj = emp ? String(emp.primary_project || '').trim() : '';
+
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var clientSeen = {};
+      var clients = [];
+      master.forEach(function (item) {
+        var c = String(item.client_name || '').trim();
+        if (c && !clientSeen[c.toLowerCase()]) {
+          clientSeen[c.toLowerCase()] = true;
+          clients.push(c);
+        }
+      });
+      if (curClient && curClient.toLowerCase() !== 'general' && !clientSeen[curClient.toLowerCase()]) {
+        clientSeen[curClient.toLowerCase()] = true;
+        clients.push(curClient);
+      } else if (curClient && !clientSeen[curClient.toLowerCase()]) {
+        clientSeen[curClient.toLowerCase()] = true;
+        clients.push(curClient);
+      }
+      clients.sort(function (a, b) { return a.localeCompare(b); });
+
+      if (clients.length === 0) {
+        clientSel.innerHTML = '<option value="">-- No Clients Configured --</option>';
+      } else {
+        clientSel.innerHTML = clients.map(function (c) {
+          return '<option value="' + escapeHtmlAttr(c) + '">' + escapeHtml(c) + '</option>';
+        }).join('');
+        if (curClient) {
+          for (var ci = 0; ci < clientSel.options.length; ci++) {
+            if (clientSel.options[ci].value.toLowerCase() === curClient.toLowerCase()) {
+              clientSel.value = clientSel.options[ci].value;
+              break;
+            }
+          }
+        }
+      }
+
+      onAdminAssignClientChange(curProj);
+    }
+
+    function onAdminAssignClientChange(preferredProject) {
+      var clientSel = document.getElementById('adminAssignClientSelect');
+      var projSel = document.getElementById('adminAssignProjectSelect');
+      var empSel = document.getElementById('adminAssignEmpSelect');
+      if (!projSel) return;
+
+      var selectedClient = clientSel ? String(clientSel.value || '').trim() : '';
+      var empId = empSel ? String(empSel.value || '').trim() : '';
+      var empCurClient = '';
+      var empCurProj = '';
+      if (typeof adminDataCache !== 'undefined' && adminDataCache && Array.isArray(adminDataCache.employeeStatusList)) {
+        for (var i = 0; i < adminDataCache.employeeStatusList.length; i++) {
+          var row = adminDataCache.employeeStatusList[i];
+          if (String(row.emp_id || '').trim().toLowerCase() === empId.toLowerCase()) {
+            empCurClient = String(row.primary_client || '').trim();
+            empCurProj = String(row.primary_project || '').trim();
+            break;
+          }
+        }
+      }
+
+      if (typeof preferredProject !== 'string') {
+        preferredProject = (selectedClient.toLowerCase() === empCurClient.toLowerCase()) ? empCurProj : '';
+      }
+
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var projSeen = {};
+      var projects = [];
+      master.forEach(function (item) {
+        var c = String(item.client_name || '').trim();
+        var p = String(item.project_name || '').trim();
+        if (!p) return;
+        if (selectedClient && c.toLowerCase() !== selectedClient.toLowerCase()) return;
+        if (!projSeen[p.toLowerCase()]) {
+          projSeen[p.toLowerCase()] = true;
+          projects.push(p);
+        }
+      });
+
+      if (preferredProject && selectedClient.toLowerCase() === empCurClient.toLowerCase() && !projSeen[preferredProject.toLowerCase()]) {
+        projSeen[preferredProject.toLowerCase()] = true;
+        projects.push(preferredProject);
+      }
+      projects.sort(function (a, b) { return a.localeCompare(b); });
+
+      if (projects.length === 0) {
+        projSel.innerHTML = '<option value="">-- No Projects For Client --</option>';
+      } else {
+        projSel.innerHTML = projects.map(function (p) {
+          return '<option value="' + escapeHtmlAttr(p) + '">' + escapeHtml(p) + '</option>';
+        }).join('');
+        if (preferredProject) {
+          for (var pi = 0; pi < projSel.options.length; pi++) {
+            if (projSel.options[pi].value.toLowerCase() === preferredProject.toLowerCase()) {
+              projSel.value = projSel.options[pi].value;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    function onAdminAssignProjectChange() {
+      var clientSel = document.getElementById('adminAssignClientSelect');
+      var projSel = document.getElementById('adminAssignProjectSelect');
+      if (!clientSel || !projSel) return;
+
+      var selectedProj = String(projSel.value || '').trim();
+      var selectedClient = String(clientSel.value || '').trim();
+      if (!selectedProj) return;
+
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var pairExists = master.some(function (item) {
+        return String(item.client_name || '').trim().toLowerCase() === selectedClient.toLowerCase() &&
+          String(item.project_name || '').trim().toLowerCase() === selectedProj.toLowerCase();
+      });
+      if (pairExists) return;
+
+      var matchingClients = [];
+      master.forEach(function (item) {
+        if (String(item.project_name || '').trim().toLowerCase() === selectedProj.toLowerCase()) {
+          var c = String(item.client_name || '').trim();
+          if (c && matchingClients.indexOf(c) === -1) matchingClients.push(c);
+        }
+      });
+      if (matchingClients.length === 1) {
+        clientSel.value = matchingClients[0];
+      }
+    }
+
+    function handleAdminAssignmentSubmit(e) {
+      e.preventDefault();
+      var btn = document.getElementById('adminAssignSubmitBtn');
+      if (btn && btn.disabled) return;
+
+      var empId = document.getElementById('adminAssignEmpSelect').value;
+      var clientName = document.getElementById('adminAssignClientSelect').value;
+      var projectName = document.getElementById('adminAssignProjectSelect').value;
+      var dateVal = document.getElementById('adminAssignDate').value || getLocalTodayIso();
+      var updateLogs = Boolean(document.getElementById('adminAssignUpdateLogs') && document.getElementById('adminAssignUpdateLogs').checked);
+
+      if (!empId) {
+        alert('Please select an associate.');
+        return;
+      }
+      if (!clientName || !projectName) {
+        alert('Please select both a Client and a Project.');
+        return;
+      }
+
+      var origBtnHtml = btn ? btn.innerHTML : '<i class="fa-solid fa-check me-2"></i>Save Assignment';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Saving Assignment...';
+      }
+
+      var payload = {
+        emp_id: empId,
+        client_name: clientName,
+        project_name: projectName,
+        date: dateVal,
+        update_task_logs: updateLogs
+      };
+
+      function closeAssignmentModal() {
+        var modalElem = document.getElementById('adminEditAssignmentModal');
+        if (modalElem) {
+          var modal = bootstrap.Modal.getInstance(modalElem);
+          if (modal) modal.hide();
+        }
+      }
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = origBtnHtml;
+            }
+            closeAssignmentModal();
+            if (res && res.success) {
+              if (typeof currentUser !== 'undefined' && currentUser && String(currentUser.emp_id || '').trim().toLowerCase() === String(empId).trim().toLowerCase()) {
+                currentUser.default_client = res.client_name || clientName;
+                currentUser.default_project = res.project_name || projectName;
+              }
+              alert(res.message || 'Client & Project assignment updated.');
+              loadAdminDashboardData();
+            } else {
+              alert('Could not update assignment: ' + (res && res.message ? res.message : 'Unknown error.'));
+            }
+          })
+          .withFailureHandler(function (err) {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = origBtnHtml;
+            }
+            alert('Error updating Client / Project: ' + err);
+          })
+          .updateEmployeeClientProject(payload);
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origBtnHtml;
+        }
+        if (typeof adminDataCache !== 'undefined' && adminDataCache && Array.isArray(adminDataCache.employeeStatusList)) {
+          adminDataCache.employeeStatusList.forEach(function (emp) {
+            if (String(emp.emp_id || '').trim().toLowerCase() === String(empId).trim().toLowerCase()) {
+              emp.primary_client = clientName;
+              emp.primary_project = projectName;
+            }
+          });
+        }
+        closeAssignmentModal();
+        alert('Simulated: Updated ' + empId + ' to ' + clientName + ' / ' + projectName);
+        if (typeof adminDataCache !== 'undefined' && adminDataCache) {
+          renderAdminDashboard(adminDataCache);
+        }
+      }
     }
 
     function handleAdminManualAttendanceSubmit(e) {
       e.preventDefault();
+      var submitManualBtn = document.getElementById('adminManualSubmitBtn');
+      if (submitManualBtn && submitManualBtn.disabled) return;
       var empId = document.getElementById('adminManualEmpSelect').value;
       var dateVal = document.getElementById('adminManualDate').value;
+      var shiftVal = document.getElementById('adminManualShiftSelect') ? document.getElementById('adminManualShiftSelect').value : 'General';
       var category = document.getElementById('adminManualCategory').value;
       var permHrs = (category === 'Permission') ? (Number(document.getElementById('adminManualPermHrs').value) || 2.0) : 0;
       var remarks = document.getElementById('adminManualRemarks').value;
+      if (!remarks && category === 'Shift_Update') {
+        remarks = 'Manager updated shift: ' + shiftVal;
+      }
 
       var btn = document.getElementById('adminManualSubmitBtn');
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Recording...';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Applying...';
       }
 
       var payload = {
         emp_id: empId,
         date: dateVal,
+        shift_type: shiftVal,
+        shift: shiftVal,
         category: category,
         leave_type: category,
         permission_hours: permHrs,
@@ -2587,7 +3794,7 @@
     function quickToggleScheduleStatus(empId, statusType) {
       if (!empId) return;
       var dateInput = document.getElementById('adminFilterDate');
-      var targetDate = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0, 10);
+      var targetDate = (dateInput && dateInput.value) ? dateInput.value : getLocalTodayIso();
 
       var emp = (adminDataCache && adminDataCache.employeeStatusList) ? adminDataCache.employeeStatusList.find(function (e) {
         return String(e.emp_id).trim().toUpperCase() === String(empId).trim().toUpperCase();
@@ -2641,8 +3848,8 @@
             </div>
             <div class="timeline-bar-container"><div class="timeline-segment-gap" style="width:100%;"></div></div>
             <div class="d-flex justify-content-between small text-muted mt-1" style="font-size:0.75rem;">
-              <span>Shift Start: ${shiftStart || '09:00 AM'}</span>
-              <span>Shift End: ${shiftEnd || '06:00 PM'}</span>
+              <span>Shift Start: ${escapeHtml(shiftStart || '09:00 AM')}</span>
+              <span>Shift End: ${escapeHtml(shiftEnd || '06:00 PM')}</span>
             </div>
           </div>
         `;
@@ -2650,7 +3857,7 @@
       }
 
       var now = new Date();
-      var todayStr = now.toISOString().substring(0, 10);
+      var todayStr = getLocalTodayIso(now);
       var sTime = parseTimeStringToDate(shiftStart || '09:00 AM', todayStr);
       var eTime = parseTimeStringToDate(shiftEnd || '06:00 PM', todayStr);
 
@@ -2698,7 +3905,7 @@
           var endStr = formatAmPmTime(t.work_end_time || t.end_time);
           var titleAttr = `${t.active_client || t.client || 'Task'} - ${trackLabel} (${startStr} - ${endStr} | ${(durMins / 60).toFixed(2)} hrs)`;
 
-          segmentsHtml += `<div class="${segClass}" style="width: ${widthPct.toFixed(2)}%;" title="${titleAttr}"></div>`;
+          segmentsHtml += `<div class="${segClass}" style="width: ${widthPct.toFixed(2)}%;" title="${escapeHtmlAttr(titleAttr)}"></div>`;
         }
       });
 
@@ -2716,8 +3923,8 @@
             ${segmentsHtml || '<div class="timeline-segment-gap" style="width:100%;"></div>'}
           </div>
           <div class="d-flex justify-content-between small text-muted mt-1" style="font-size:0.75rem;">
-            <span>Shift Start: ${shiftStart || '09:00 AM'}</span>
-            <span>Shift End: ${shiftEnd || '06:00 PM'}</span>
+            <span>Shift Start: ${escapeHtml(shiftStart || '09:00 AM')}</span>
+            <span>Shift End: ${escapeHtml(shiftEnd || '06:00 PM')}</span>
           </div>
         </div>
       `;
@@ -2992,7 +4199,12 @@
 
     function escapeHtmlAttr(str) {
       if (str === null || str === undefined) return '';
-      return String(str).replace(/"/g, '&quot;');
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function escapeHtml(str) {
@@ -3390,7 +4602,10 @@
       var headers = [
         "Month",
         "Project Name",
+        "Days",
         "Prod Head Count",
+        "Present HC",
+        "Leave HC",
         "Support Head Count",
         "Total Available Production Hrs",
         "Active production Hours",
@@ -3399,6 +4614,7 @@
         "Down Time",
         "Meeting (Client + Internal)",
         "Leave",
+        "Defficit/Surpluse Hrs",
         "Production Utilization %",
         "Non Productive Hours %"
       ];
@@ -3409,15 +4625,19 @@
         var row = [
           r.period || '',
           r.projectName || '',
-          r.prodHeadCount,
-          r.supportHeadCount,
-          r.totalAvailableProdHrs,
-          r.activeProductionHrs,
+          r.days !== undefined ? r.days : 0,
+          r.prodHeadCount !== undefined ? r.prodHeadCount : 0,
+          (r.presentHeadCount !== undefined && r.presentHeadCount !== null && r.presentHeadCount !== 0) ? r.presentHeadCount : '',
+          (r.leaveHeadCount !== undefined && r.leaveHeadCount !== null && r.leaveHeadCount !== 0) ? r.leaveHeadCount : '',
+          r.supportHeadCount !== undefined ? r.supportHeadCount : 0,
+          r.totalAvailableProdHrs !== undefined ? r.totalAvailableProdHrs : 0,
+          r.activeProductionHrs !== undefined ? r.activeProductionHrs : 0,
           r.trainingHrs !== undefined ? r.trainingHrs : 0,
           r.idleHrs !== undefined ? r.idleHrs : 0,
           r.downTimeHrs || 0,
           r.meetingHrs !== undefined ? r.meetingHrs : 0,
           r.leaveHrs !== undefined ? r.leaveHrs : 0,
+          r.deficitSurplusHrs !== undefined ? r.deficitSurplusHrs : 0,
           (Number(r.productionUtilizationPct) || 0).toFixed(2) + '%',
           (Number(r.nonProductiveHoursPct) || 0).toFixed(2) + '%'
         ];
@@ -3429,7 +4649,10 @@
         var totRow = [
           "Total",
           "",
+          tot.days !== undefined ? tot.days : 0,
           tot.prodHeadCount !== undefined ? tot.prodHeadCount : 0,
+          (tot.presentHeadCount !== undefined && tot.presentHeadCount !== null && tot.presentHeadCount !== 0) ? tot.presentHeadCount : '',
+          (tot.leaveHeadCount !== undefined && tot.leaveHeadCount !== null && tot.leaveHeadCount !== 0) ? tot.leaveHeadCount : '',
           tot.supportHeadCount !== undefined ? tot.supportHeadCount : 0,
           tot.totalAvailableProdHrs !== undefined ? tot.totalAvailableProdHrs : 0,
           tot.activeProductionHrs !== undefined ? tot.activeProductionHrs : 0,
@@ -3438,6 +4661,7 @@
           tot.downTimeHrs || 0,
           tot.meetingHrs !== undefined ? tot.meetingHrs : 0,
           tot.leaveHrs !== undefined ? tot.leaveHrs : 0,
+          tot.deficitSurplusHrs !== undefined ? tot.deficitSurplusHrs : 0,
           (Number(tot.productionUtilizationPct) || 0).toFixed(2) + '%',
           (Number(tot.nonProductiveHoursPct) || 0).toFixed(2) + '%'
         ];
@@ -3478,7 +4702,7 @@
 
       var sum = adminDataCache.summary || {};
       var staffList = adminDataCache.employeeStatusList || [];
-      var targetDate = adminDataCache.targetDate || (document.getElementById('adminFilterDate') ? document.getElementById('adminFilterDate').value : new Date().toISOString().substring(0, 10));
+      var targetDate = adminDataCache.targetDate || (document.getElementById('adminFilterDate') ? document.getElementById('adminFilterDate').value : getLocalTodayIso());
       var clientFilter = document.getElementById('adminFilterClient') ? document.getElementById('adminFilterClient').value : 'ALL';
       var projectFilter = document.getElementById('adminFilterProject') ? document.getElementById('adminFilterProject').value : 'ALL';
 
@@ -3592,7 +4816,7 @@
 
             var tr = document.createElement('tr');
             tr.innerHTML = `
-              <td><strong>${item.client}</strong><br><small class="text-muted">${item.project}</small></td>
+              <td><strong>${escapeHtml(item.client)}</strong><br><small class="text-muted">${escapeHtml(item.project)}</small></td>
               <td class="text-center fw-bold">${headCount}</td>
               <td class="text-center">${item.worked.toFixed(2)} hrs</td>
               <td class="text-center fw-bold ${isBenchP ? 'text-muted' : 'text-success'}">${item.earned.toFixed(2)} hrs</td>
@@ -3622,7 +4846,7 @@
             var eSpeed = eActual > 0 ? Math.round((eEarn / eActual) * 100) : 100;
             var medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '⭐'));
             html += `<li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center bg-transparent border-0">
-              <div>${medal} <strong>${emp.emp_name}</strong> <small class="text-muted">(${emp.emp_id})</small></div>
+              <div>${medal} <strong>${escapeHtml(emp.emp_name || '')}</strong> <small class="text-muted">(${escapeHtml(emp.emp_id || '')})</small></div>
               <div><span class="badge bg-success-subtle text-success border border-success-subtle">${eEarn.toFixed(2)} Earned Hrs</span> <small class="text-muted ms-1">${eSpeed}% Speed</small></div>
             </li>`;
           });
@@ -3646,7 +4870,7 @@
         }
         if (highLeakageList.length > 0) {
           attHtml += `<li class="list-group-item px-0 py-1 bg-transparent border-0 text-danger">
-            <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i><strong>${highLeakageList.length} High Output Gap (>1.0h Leakage):</strong> ${highLeakageList.slice(0, 3).map(function (e) { return e.emp_name; }).join(', ')}${highLeakageList.length > 3 ? ' +' + (highLeakageList.length - 3) + ' more' : ''}
+            <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i><strong>${highLeakageList.length} High Output Gap (>1.0h Leakage):</strong> ${highLeakageList.slice(0, 3).map(function (e) { return escapeHtml(e.emp_name || ''); }).join(', ')}${highLeakageList.length > 3 ? ' +' + (highLeakageList.length - 3) + ' more' : ''}
           </li>`;
         }
         if (openBreakStaff.length > 0) {
@@ -3743,7 +4967,7 @@
     function exportEodReportCsv() {
       if (!adminDataCache || !adminDataCache.summary) return;
       var sum = adminDataCache.summary;
-      var targetDate = adminDataCache.targetDate || new Date().toISOString().substring(0, 10);
+      var targetDate = adminDataCache.targetDate || getLocalTodayIso();
 
       var csvContent = "\ufeff";
       csvContent += "HURIX DIGITAL - DAILY EOD OPERATIONS REPORT\r\n";
@@ -3783,8 +5007,36 @@
     }
 
     function logout() {
-      localStorage.removeItem('hurix_user');
-      location.reload();
+      safeRemoveStorage('hurix_user');
+      safeRemoveStorage('hurix_active_view');
+      safeSetStorage('hurix_logged_out', '1');
+      currentUser = null;
+      activeShiftState = null;
+      clockInSyncPending = false;
+      manualLoginInitiated = false;
+      loginInteracted = false;
+      stopShiftTimer();
+      stopAdminAutoRefresh();
+      hideClockInLoader();
+      hideLoader();
+      var appCont = document.getElementById('appContainer');
+      if (appCont) appCont.classList.add('d-none');
+      var passEl = document.getElementById('userPassword');
+      if (passEl) {
+        passEl.value = '';
+        passEl.type = 'password';
+      }
+      var toggleIcon = document.getElementById('togglePasswordIcon');
+      if (toggleIcon) toggleIcon.className = 'fa-regular fa-eye';
+      var loginBtn = document.getElementById('loginBtn');
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Sign In with Password';
+      }
+      var alertEl = document.getElementById('loginAlert');
+      if (alertEl) alertEl.classList.add('d-none');
+      var loginScr = document.getElementById('loginScreen');
+      if (loginScr) loginScr.classList.remove('d-none');
     }
   </script>
 
@@ -3801,7 +5053,8 @@
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (missingDates) {
-            var validDates = (missingDates || []).filter(function (d) { return d >= APP_LAUNCH_DATE; });
+            var rawList = Array.isArray(missingDates) ? missingDates : (missingDates && Array.isArray(missingDates.dates) ? missingDates.dates : []);
+            var validDates = rawList.filter(function (d) { return d >= APP_LAUNCH_DATE; });
             if (validDates && validDates.length > 0) {
               textElem.innerHTML = 'You have ' + validDates.length + ' missing timesheet(s): <strong>' + validDates.join(', ') + '</strong>' +
                 ' <button onclick="resolveMissingTimesheet(\'' + validDates[0] + '\')" class="btn btn-warning btn-sm ms-2 py-0 px-2 fw-bold text-dark"><i class="fa-solid fa-calendar-check me-1"></i>Resolve / Apply Leave</button>';
@@ -3838,7 +5091,7 @@
       }
 
       var filterDateInput = document.getElementById('adminFilterDate');
-      var defaultDate = (filterDateInput && filterDateInput.value) ? filterDateInput.value : new Date().toISOString().substring(0, 10);
+      var defaultDate = (filterDateInput && filterDateInput.value) ? filterDateInput.value : getLocalTodayIso();
       var dateInput = document.getElementById('mgrLeaveDateInput');
       if (dateInput) dateInput.value = defaultDate;
 
@@ -3969,32 +5222,37 @@
 
     function formatAmPmTime(timeVal) {
       if (!timeVal) return '--:--';
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
       if (timeVal instanceof Date) {
         var hours = timeVal.getHours();
         var minutes = timeVal.getMinutes();
+        var secs = timeVal.getSeconds();
         var ampm = hours >= 12 ? 'PM' : 'AM';
         hours = hours % 12;
         hours = hours ? hours : 12;
-        minutes = minutes < 10 ? '0' + minutes : minutes;
-        return hours + ':' + minutes + ' ' + ampm;
+        return pad(hours) + ':' + pad(minutes) + ':' + pad(secs) + ' ' + ampm;
       }
 
       var str = String(timeVal).trim();
-      if (str.indexOf('T') !== -1) str = str.split('T')[1].substring(0, 8);
-      else if (str.indexOf(' ') !== -1 && str.indexOf('-') !== -1) str = str.split(' ')[1].substring(0, 8);
+      if (str.indexOf('T') !== -1) str = str.split('T')[1].replace(/[Z+].*$/, '');
+      else if (str.indexOf(' ') !== -1 && str.indexOf('-') !== -1) str = str.split(' ')[1];
 
       var parts = str.split(':');
       if (parts.length < 2) return str;
 
       var hh = parseInt(parts[0], 10);
       var mm = parseInt(parts[1], 10);
+      var secPart = parts.length >= 3 ? parts[2] : '0';
+      var ss = parseInt(String(secPart).split('.')[0], 10);
       if (isNaN(hh) || isNaN(mm)) return str;
 
       var ampmStr = hh >= 12 ? 'PM' : 'AM';
       var hh12 = hh % 12;
       if (hh12 === 0) hh12 = 12;
-      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
 
+      if (!isNaN(ss) && parts.length >= 3) {
+        return pad(hh12) + ':' + pad(mm) + ':' + pad(ss) + ' ' + ampmStr;
+      }
       return pad(hh12) + ':' + pad(mm) + ' ' + ampmStr;
     }
 
@@ -4002,7 +5260,7 @@
       if (!timeVal) return null;
       if (timeVal instanceof Date) return timeVal;
 
-      var dateBase = dateStr ? String(dateStr).substring(0, 10) : new Date().toISOString().substring(0, 10);
+      var dateBase = dateStr ? String(dateStr).substring(0, 10) : getLocalTodayIso();
       var str = String(timeVal).trim();
 
       if (str.indexOf('T') !== -1 || (str.indexOf(' ') !== -1 && str.indexOf('-') !== -1)) {
@@ -4019,12 +5277,20 @@
 
       var hh = parseInt(parts[0], 10);
       var mm = parseInt(parts[1], 10);
-      var ss = parts.length >= 3 ? parseInt(parts[2], 10) : 0;
+      var secSplit = parts.length >= 3 ? String(parts[2]).split('.') : ['0'];
+      var ss = parseInt(secSplit[0], 10) || 0;
+      var ms = secSplit[1] ? parseInt((secSplit[1].replace(/\D/g, '') + '000').substring(0, 3), 10) : 0;
 
       if (isNaN(hh) || isNaN(mm)) return null;
 
       if (isPm && hh < 12) hh += 12;
       if (isAm && hh === 12) hh = 0;
+
+      var dParts = dateBase.split('-');
+      if (dParts.length === 3) {
+        var resDateLocal = new Date(parseInt(dParts[0], 10), parseInt(dParts[1], 10) - 1, parseInt(dParts[2], 10), hh, mm, ss, ms);
+        if (!isNaN(resDateLocal.getTime())) return resDateLocal;
+      }
 
       var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
       var isoStr = dateBase + 'T' + pad(hh) + ':' + pad(mm) + ':' + pad(ss);

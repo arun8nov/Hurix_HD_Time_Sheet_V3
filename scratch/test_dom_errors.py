@@ -44,10 +44,10 @@ cmd = [
 res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
 output = res.stdout
 
-if 'CAPTURED_DOM_ERROR' in output:
+if '<div id="CAPTURED_DOM_ERROR"' in output:
     print("FAILED: Errors captured in DOM:")
     for line in output.splitlines():
-        if 'CAPTURED_ERROR:' in line:
+        if 'id="CAPTURED_DOM_ERROR"' in line:
             print("  ", line)
 elif 'DOM_LOADED_OK' in output:
     print("SUCCESS: DOM and all JavaScript scripts loaded and executed without any runtime errors!")

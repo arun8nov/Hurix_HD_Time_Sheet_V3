@@ -24,7 +24,7 @@
       <div class="col-lg-6 mb-3 mb-lg-0">
         <div class="d-flex align-items-center">
           <div class="me-3">
-            <span id="shiftStatusBadge" class="badge-status badge-closed">CLOSED</span>
+            <span id="shiftStatusBadge" class="badge-status badge-not-clocked">NOT CLOCKED IN</span>
           </div>
           <div>
             <div class="text-muted small fw-semibold" id="shiftTimerLabel">Active Shift Duration</div>
@@ -142,16 +142,21 @@
         <form id="taskLogForm" onsubmit="handleTaskSubmit(event)">
           <div class="row g-3 mb-3">
             <div class="col-md-6">
-              <label class="form-label small fw-bold">Client</label>
-              <select id="taskClientSelect" class="form-select" onchange="onClientChange()" required>
-                <option value="">-- Select Client --</option>
+              <label class="form-label small fw-bold">
+                <i class="fa-solid fa-folder text-primary me-1"></i>Project
+              </label>
+              <select id="taskProjectSelect" class="form-select fw-semibold" onchange="onTaskProjectChange()" required>
+                <option value="">-- Select Project --</option>
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label small fw-bold">Project</label>
-              <select id="taskProjectSelect" class="form-select" required>
-                <option value="">-- Select Project --</option>
-              </select>
+              <label class="form-label small fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-building text-secondary me-1"></i>Client</span>
+                <span class="badge bg-light text-muted border py-0 px-1" style="font-size:0.65rem;">Auto-Mapped</span>
+              </label>
+              <input type="text" id="taskClientDisplay" class="form-control bg-light fw-bold text-dark" readonly
+                placeholder="Auto-mapped from project" tabindex="-1">
+              <input type="hidden" id="taskClientSelect" value="">
             </div>
           </div>
 
@@ -172,8 +177,8 @@
             <div class="col-md-6">
               <label class="form-label small fw-bold"><i class="fa-solid fa-hourglass-half text-primary me-1"></i>Hours
                 Worked (hrs)</label>
-              <input type="number" id="taskHoursWorkedInput" class="form-control" step="0.25" min="0.25" max="24"
-                required placeholder="e.g. 2.5">
+              <input type="number" id="taskHoursWorkedInput" class="form-control" step="0.01" min="0.01" max="24"
+                required placeholder="e.g. 2.5 or 0.25">
             </div>
           </div>
 
@@ -192,6 +197,144 @@
             </button>
           </div>
         </form>
+      </div>
+
+      <!-- MINUTE TO HOUR CONVERSION TABLE & QUICK CONVERTER -->
+      <div class="card card-hurix p-3 mt-3 shadow-sm border">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle p-2">
+              <i class="fa-solid fa-calculator fs-6"></i>
+            </span>
+            <div>
+              <h6 class="fw-bold mb-0 text-dark">Minutes to Hours Converter</h6>
+              <div class="text-muted" style="font-size: 0.72rem;">Convert minutes to decimal hours and apply directly to
+                Hours Worked.</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.75rem;"
+            onclick="toggleConversionTableCollapse()" id="toggleConversionTableBtn" title="Toggle converter view">
+            <i class="fa-solid fa-chevron-up" id="toggleConversionTableIcon"></i>
+          </button>
+        </div>
+
+        <div id="conversionTableContainer">
+          <!-- QUICK CALCULATOR ROW -->
+          <div class="p-2.5 rounded-3 mb-2.5"
+            style="background: #f8fafc; border: 1px dashed #cbd5e1; padding: 8px 10px;">
+            <div class="row g-2 align-items-center">
+              <div class="col-5">
+                <div class="input-group input-group-sm">
+                  <input type="number" id="quickConvertMinutesInput" class="form-control text-center fw-bold"
+                    placeholder="Min" min="1" max="1440" step="1" oninput="onMinuteConvertInput()"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); applyCustomMinutes('set');}">
+                  <span class="input-group-text bg-white small text-muted">mins</span>
+                </div>
+              </div>
+              <div class="col-3 text-center">
+                <span class="badge bg-white text-primary border shadow-xs fw-bold px-2 py-1.5"
+                  id="quickConvertedHoursDisplay" style="font-size: 0.85rem;">
+                  0.00h
+                </span>
+              </div>
+              <div class="col-4 d-flex gap-1 justify-content-end">
+                <button type="button" onclick="applyCustomMinutes('set')"
+                  class="btn btn-primary btn-sm py-1 px-2 flex-grow-1" style="font-size: 0.72rem; font-weight: 600;"
+                  title="Replace Hours Worked with this value">
+                  Set
+                </button>
+                <button type="button" onclick="applyCustomMinutes('add')"
+                  class="btn btn-outline-primary btn-sm py-1 px-2 flex-grow-1"
+                  style="font-size: 0.72rem; font-weight: 600;" title="Add this value to current Hours Worked">
+                  + Add
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STANDARD CONVERSION REFERENCE TABLE -->
+          <div class="table-responsive" style="font-size: 0.78rem;">
+            <table class="table table-sm table-bordered table-hover mb-1 align-middle text-center">
+              <thead class="table-light">
+                <tr style="font-size: 0.72rem;">
+                  <th class="py-1" style="width: 25%;">Minutes</th>
+                  <th class="py-1" style="width: 25%;">Hours (Click)</th>
+                  <th class="py-1" style="width: 25%;">Minutes</th>
+                  <th class="py-1" style="width: 25%;">Hours (Click)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="fw-semibold">5 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.08)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.08 hrs">0.08 hr</a></td>
+                  <td><span class="fw-semibold">35 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.58)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.58 hrs">0.58 hr</a></td>
+                </tr>
+                <tr>
+                  <td><span class="fw-semibold">10 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.17)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.17 hrs">0.17 hr</a></td>
+                  <td><span class="fw-semibold">40 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.67)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.67 hrs">0.67 hr</a></td>
+                </tr>
+                <tr>
+                  <td><span class="fw-semibold">15 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.25)"
+                      class="badge bg-primary-subtle text-primary border border-primary-subtle text-decoration-none fw-bold"
+                      title="Click to apply 0.25 hrs (1/4 hr)">0.25 hr</a></td>
+                  <td><span class="fw-semibold">45 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.75)"
+                      class="badge bg-primary-subtle text-primary border border-primary-subtle text-decoration-none fw-bold"
+                      title="Click to apply 0.75 hrs (3/4 hr)">0.75 hr</a></td>
+                </tr>
+                <tr>
+                  <td><span class="fw-semibold">20 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.33)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.33 hrs">0.33 hr</a></td>
+                  <td><span class="fw-semibold">50 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.83)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.83 hrs">0.83 hr</a></td>
+                </tr>
+                <tr>
+                  <td><span class="fw-semibold">25 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.42)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.42 hrs">0.42 hr</a></td>
+                  <td><span class="fw-semibold">55 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.92)"
+                      class="badge bg-light text-primary border text-decoration-none"
+                      title="Click to apply 0.92 hrs">0.92 hr</a></td>
+                </tr>
+                <tr>
+                  <td><span class="fw-semibold">30 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(0.50)"
+                      class="badge bg-primary-subtle text-primary border border-primary-subtle text-decoration-none fw-bold"
+                      title="Click to apply 0.50 hrs (1/2 hr)">0.50 hr</a></td>
+                  <td><span class="fw-semibold">60 mins</span></td>
+                  <td><a href="javascript:void(0)" onclick="applyConvertedHours(1.00)"
+                      class="badge bg-success-subtle text-success border border-success-subtle text-decoration-none fw-bold"
+                      title="Click to apply 1.00 hr (1 hr)">1.00 hr</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center text-muted mt-1 px-1"
+            style="font-size: 0.7rem;">
+            <span><i class="fa-solid fa-arrow-pointer me-1 text-primary"></i>Click any hour badge to set into
+              <strong>Hours Worked</strong></span>
+            <span id="quickConversionStatusMsg" class="text-success fw-bold"></span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -254,20 +397,39 @@
               leave dates.</div>
           </div>
 
-          <!-- CLIENT & PROJECT LEVEL SELECTION ON LEAVE -->
+          <!-- PROJECT SELECTION WITH AUTO-MAPPED CLIENT -->
           <div class="row g-2 mb-3">
             <div class="col-md-6">
-              <label class="form-label small fw-bold">Client</label>
-              <select id="leaveClientSelect" class="form-select" onchange="onLeaveClientChange()" required>
-                <option value="">-- Select Client --</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-bold">Project</label>
-              <select id="leaveProjectSelect" class="form-select" required>
+              <label class="form-label small fw-bold">
+                <i class="fa-solid fa-folder text-primary me-1"></i>Project
+              </label>
+              <select id="leaveProjectSelect" class="form-select fw-semibold" onchange="onLeaveProjectChange()"
+                required>
                 <option value="">-- Select Project --</option>
               </select>
             </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-building text-secondary me-1"></i>Client</span>
+                <span class="badge bg-light text-muted border py-0 px-1" style="font-size:0.65rem;">Auto-Mapped</span>
+              </label>
+              <input type="text" id="leaveClientDisplay" class="form-control bg-light fw-bold text-dark" readonly
+                placeholder="Auto-mapped from project" tabindex="-1">
+              <input type="hidden" id="leaveClientSelect" value="">
+            </div>
+          </div>
+
+          <!-- SHIFT SELECTION FOR ASSOCIATE LEAVE -->
+          <div class="mb-3">
+            <label class="form-label small fw-bold">
+              <i class="fa-solid fa-business-time text-primary me-1"></i>Shift Type
+            </label>
+            <select id="leaveShiftSelect" class="form-select" onchange="onLeaveCategoryChange()">
+              <option value="General">General Shift (8.0h)</option>
+              <option value="1st">1st Shift (7.0h)</option>
+              <option value="Afternoon">Afternoon Shift (7.0h)</option>
+              <option value="2nd">2nd Shift (7.0h)</option>
+            </select>
           </div>
 
           <div class="mb-3">
