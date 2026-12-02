@@ -1319,6 +1319,11 @@ window.google.script.run = {
           <i class="fa-solid fa-chart-line me-1"></i>Management Hub
         </button>
 
+        <button id="adminControlBtn" onclick="switchView('ADMIN_CONTROL')"
+          class="btn btn-outline-light btn-sm me-2 fw-semibold d-none">
+          <i class="fa-solid fa-user-gear me-1"></i>Admin Control
+        </button>
+
         <button onclick="logout()" class="btn btn-outline-light btn-sm ms-2 fw-semibold">
           <i class="fa-solid fa-right-from-bracket me-1"></i>Logout
         </button>
@@ -1954,6 +1959,27 @@ window.google.script.run = {
         <!-- CONSOLIDATED OPERATIONS & WORK LOGS DASHBOARD (AdminView) -->
 <div id="adminViewWrapper">
 
+  <!-- ADMIN SECTION TAB NAVIGATION -->
+  <div class="card card-hurix p-2 mb-3 shadow-sm">
+    <ul class="nav nav-pills gap-2 flex-wrap" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button type="button" id="adminTabAnalyticsBtn" onclick="switchView('ADMIN')"
+          class="nav-link active fw-bold px-3 py-2">
+          <i class="fa-solid fa-chart-line me-2"></i>Operations &amp; Work Logs
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button type="button" id="adminTabControlBtn" onclick="switchView('ADMIN_CONTROL')"
+          class="nav-link fw-bold px-3 py-2 text-dark">
+          <i class="fa-solid fa-user-gear me-2"></i>Admin Control (Employees, Managers &amp; Defaults)
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <!-- TAB 1: ANALYTICS & WORK LOGS SECTION -->
+  <div id="adminAnalyticsSection">
+
   <!-- TOP MANAGEMENT CONSOLE HEADER -->
   <div class="card card-hurix p-3 mb-3 shadow-sm">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -2095,7 +2121,8 @@ window.google.script.run = {
 
     <!-- Card 1: Total Staff Capacity -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0082c8 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ALL" onclick="toggleKpiDrilldown('ALL')" title="Click to show all resources in Resource Details table"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0082c8 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Total
@@ -2112,7 +2139,8 @@ window.google.script.run = {
 
     <!-- Card 2: Active / Clocked In -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #10b981 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ACTIVE_IN" onclick="toggleKpiDrilldown('ACTIVE_IN')" title="Click to drill down to Active / Clocked-In resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #10b981 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Active
@@ -2127,9 +2155,28 @@ window.google.script.run = {
           class="fa-solid fa-business-time me-1"></i>Active in Period</div>
     </div>
 
-    <!-- Card 3: Staff On Leave & Leave Hours -->
+    <!-- Card 3: Not Clocked In -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #ef4444 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="NOT_CLOCKED_IN" onclick="toggleKpiDrilldown('NOT_CLOCKED_IN')" title="Click to drill down to Not Clocked-In resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f97316 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="kpi-label text-truncate"
+          style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Not
+          Clocked In</span>
+        <i class="fa-solid fa-user-clock" style="font-size:0.75rem; color:#ea580c;"></i>
+      </div>
+      <div id="adminNotClockedInVal" class="kpi-value"
+        style="font-size: 1.15rem !important; font-weight: 800 !important; line-height: 1.2 !important; margin: 3px 0 !important; color:#ea580c !important; white-space: nowrap !important;">
+        0</div>
+      <div class="kpi-sub text-truncate"
+        style="font-size: 0.64rem !important; color: #64748b !important; white-space: nowrap !important;"><i
+          class="fa-solid fa-hourglass-half me-1"></i>Pending Clock-In</div>
+    </div>
+
+    <!-- Card 4: Staff On Leave & Leave Hours -->
+    <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
+      data-kpi-card="ON_LEAVE" onclick="toggleKpiDrilldown('ON_LEAVE')" title="Click to drill down to Staff On Leave"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #ef4444 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Staff
@@ -2148,9 +2195,10 @@ window.google.script.run = {
         Total</div>
     </div>
 
-    <!-- Card 4: Net Shift Working Hours (1h break deducted) -->
+    <!-- Card 5: Net Shift Working Hours (1h break deducted) -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0284c7 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="SHIFT_HOURS" onclick="toggleKpiDrilldown('SHIFT_HOURS')" title="Click to drill down to resources with logged shift hours"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0284c7 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Net
@@ -2165,9 +2213,10 @@ window.google.script.run = {
           class="fa-solid fa-mug-hot me-1"></i>-1h Break / Day</div>
     </div>
 
-    <!-- Card 5: Total Available Production Hours (Avg HC x Shift Hrs) -->
+    <!-- Card 6: Total Available Production Hours (Avg HC x Shift Hrs) -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #3b82f6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="AVAIL_PROD" onclick="toggleKpiDrilldown('AVAIL_PROD')" title="Click to drill down to Production-capacity resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #3b82f6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Avail
@@ -2182,9 +2231,10 @@ window.google.script.run = {
           class="fa-solid fa-people-group me-1"></i>Avg HC &times; Shift</div>
     </div>
 
-    <!-- Card 6: Active Production Hours -->
+    <!-- Card 7: Active Production Hours -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #059669 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ACTIVE_PROD" onclick="toggleKpiDrilldown('ACTIVE_PROD')" title="Click to drill down to resources with Production hours"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #059669 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Active
@@ -2199,9 +2249,10 @@ window.google.script.run = {
           class="fa-solid fa-arrow-trend-up me-1"></i>Production Output</div>
     </div>
 
-    <!-- Card 7: Production Utilization % -->
+    <!-- Card 8: Production Utilization % -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #8b5cf6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="PROD_UTIL" onclick="toggleKpiDrilldown('PROD_UTIL')" title="Click to drill down to Production utilization resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #8b5cf6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Prod
@@ -2216,9 +2267,10 @@ window.google.script.run = {
           class="fa-solid fa-chart-line me-1"></i>Prod / Available</div>
     </div>
 
-    <!-- Card 8: Meeting & Downtime Time -->
+    <!-- Card 9: Meeting & Downtime Time -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f59e0b !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="NON_PROD" onclick="toggleKpiDrilldown('NON_PROD')" title="Click to drill down to resources with Non-Productive hours (Meetings / Training / Idle / Downtime)"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f59e0b !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Non-Prod
@@ -2291,105 +2343,93 @@ window.google.script.run = {
     </div>
   </div>
 
-  <!-- USEFUL TOTALS & WORK LOG BREAKDOWNS SECTION -->
-  <div class="row g-4 mb-4">
-    <!-- LEFT: TIME BY ACTIVITY BREAKDOWN -->
-    <div class="col-lg-6">
-      <div class="card card-hurix p-4 h-100 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
-          <h6 class="fw-bold text-primary mb-0">
-            <i class="fa-solid fa-chart-bar me-2"></i>Time Breakdown by Activity
-          </h6>
-          <span class="badge bg-light text-muted border small">All 6 Work Categories</span>
-        </div>
-
-        <div id="activityBreakdownContainer" class="d-flex flex-column gap-3">
-          <!-- Will be rendered dynamically via renderAdminDashboard() -->
-          <div class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading activity
-            breakdown...</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- RIGHT: TIME BY CLIENT & PROJECT BREAKDOWN -->
-    <div class="col-lg-6">
-      <div class="card card-hurix p-4 h-100 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
-          <h6 class="fw-bold text-primary mb-0">
-            <i class="fa-solid fa-briefcase me-2"></i>Time Breakdown by Client & Project
-          </h6>
-          <ul class="nav nav-pills nav-pills-sm" id="breakdownPills" role="tablist">
-            <li class="nav-item" role="presentation">
-              <button class="nav-link active py-1 px-2.5 small fw-bold" id="pills-clients-tab" data-bs-toggle="pill"
-                data-bs-target="#pills-clients" type="button" role="tab">Clients</button>
-            </li>
-            <li class="nav-item" role="presentation">
-              <button class="nav-link py-1 px-2.5 small fw-bold" id="pills-projects-tab" data-bs-toggle="pill"
-                data-bs-target="#pills-projects" type="button" role="tab">Projects</button>
-            </li>
-          </ul>
-        </div>
-
-        <div class="tab-content" id="breakdownTabContent">
-          <!-- Clients Tab -->
-          <div class="tab-pane fade show active" id="pills-clients" role="tabpanel">
-            <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-              <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-                <thead class="table-light sticky-top">
-                  <tr>
-                    <th>Client</th>
-                    <th class="text-end">Logged Hours</th>
-                    <th class="text-end" style="width: 100px;">Share</th>
-                  </tr>
-                </thead>
-                <tbody id="clientBreakdownTableBody">
-                  <tr>
-                    <td colspan="3" class="text-center text-muted py-3">No client logs recorded in this period.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Projects Tab -->
-          <div class="tab-pane fade" id="pills-projects" role="tabpanel">
-            <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-              <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-                <thead class="table-light sticky-top">
-                  <tr>
-                    <th>Project</th>
-                    <th>Client</th>
-                    <th class="text-end">Logged Hours</th>
-                    <th class="text-end" style="width: 90px;">Share</th>
-                  </tr>
-                </thead>
-                <tbody id="projectBreakdownTableBody">
-                  <tr>
-                    <td colspan="4" class="text-center text-muted py-3">No project logs recorded in this period.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- CONSOLIDATED ASSOCIATE WORK LOGS & ATTENDANCE ROSTER -->
-  <div class="card card-hurix p-4 mb-4 shadow-sm">
+  <div class="card card-hurix p-4 mb-4 shadow-sm" id="resourceDetailsRosterCard">
     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-      <div>
-        <h6 class="fw-bold text-primary mb-1">
-          <i class="fa-solid fa-users me-2"></i>Associate Work Logs & Performance Roster
-        </h6>
-        <span class="text-muted small">Summary of shift attendance and logged activities for the selected period</span>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <div>
+          <h6 class="fw-bold text-primary mb-1">
+            <i class="fa-solid fa-users me-2"></i>Resource Details &amp; Performance Roster
+          </h6>
+          <span class="text-muted small">Dynamic filter &amp; drill-down view of shift attendance and logged activities</span>
+        </div>
+        <span id="rosterResourceCountBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 fw-bold">
+          Showing 0 of 0 Resources
+        </span>
+        <span id="rosterKpiActiveBadge" class="badge bg-warning-subtle text-dark border border-warning px-2.5 py-1.5 fw-bold d-none" style="cursor:pointer;" onclick="clearKpiDrilldown()" title="Click to clear KPI drill-down filter">
+          <i class="fa-solid fa-bullseye text-warning me-1"></i><span id="rosterKpiActiveLabel">KPI Filter</span> <i class="fa-solid fa-xmark ms-1"></i>
+        </span>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <button type="button" id="rosterClearFiltersBtn" onclick="clearRosterDynamicFilters()" class="btn btn-outline-secondary btn-sm fw-semibold">
+          <i class="fa-solid fa-filter-circle-xmark me-1"></i>Clear Filters
+        </button>
         <button type="button" onclick="openAdminAssignmentModal()" class="btn btn-outline-primary btn-sm fw-semibold">
           <i class="fa-solid fa-briefcase me-1"></i>Change Client / Project
         </button>
         <span class="badge bg-light text-secondary border small">1h daily break auto-deducted for each worked day</span>
+      </div>
+    </div>
+
+    <!-- DYNAMIC RESOURCE DETAILS FILTER TOOLBAR (Independent of KPI & Summary Calculations) -->
+    <div class="p-2.5 rounded-3 border bg-light mb-3" style="padding: 10px 12px;">
+      <div class="row g-2 align-items-end">
+        <div class="col-xl-3 col-lg-4 col-md-6">
+          <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>Search Resource</label>
+          <input type="text" id="rosterSearchInput" class="form-control form-control-sm"
+            placeholder="Name, Employee ID, or Email..." oninput="onRosterSearchInput()">
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 135px;">
+          <label class="form-label small fw-bold mb-1">Clock-In Status</label>
+          <select id="rosterFilterClockIn" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Clock-In</option>
+            <option value="CLOCKED_IN">Clocked-In</option>
+            <option value="NOT_CLOCKED_IN">Not Clocked-In</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 140px;">
+          <label class="form-label small fw-bold mb-1">Clock-Out Status</label>
+          <select id="rosterFilterClockOut" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Clock-Out</option>
+            <option value="CLOCKED_OUT">Clocked-Out</option>
+            <option value="NOT_CLOCKED_OUT">Not Clocked-Out</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 130px;">
+          <label class="form-label small fw-bold mb-1">Team</label>
+          <select id="rosterFilterTeam" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Teams</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 125px;">
+          <label class="form-label small fw-bold mb-1">Role</label>
+          <select id="rosterFilterRole" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Roles</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+          <label class="form-label small fw-bold mb-1">Attendance Status</label>
+          <select id="rosterFilterAttendance" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Statuses</option>
+            <option value="PRESENT">Present</option>
+            <option value="NOT_CLOCKED_IN">Not Clocked In</option>
+            <option value="ABSENT">Absent</option>
+            <option value="LEAVE">On Leave (All Leave)</option>
+            <option value="PL">PL (Planned Leave)</option>
+            <option value="UL">UL (Unplanned Leave)</option>
+            <option value="HL">HL (Half Day Leave)</option>
+            <option value="PERMISSION">Permission / OD</option>
+            <option value="WO">Week Off (WO)</option>
+            <option value="HOLIDAY">Holiday</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-6 col-6">
+          <label class="form-label small fw-bold mb-1 d-flex justify-content-between align-items-center">
+            <span>Date Filter</span>
+            <span id="rosterDateLoadingBadge" class="text-primary d-none" style="font-size:0.7rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading</span>
+          </label>
+          <input type="date" id="rosterFilterDate" class="form-control form-control-sm" onchange="onRosterDateFilterChange()" title="Filter table records for a specific date without refreshing KPI cards">
+        </div>
       </div>
     </div>
 
@@ -2417,6 +2457,112 @@ window.google.script.run = {
         </tbody>
         <tfoot id="adminStaffTableFoot" class="table-light fw-bold"></tfoot>
       </table>
+    </div>
+  </div>
+
+  </div> <!-- end #adminAnalyticsSection -->
+
+  <!-- TAB 2: ADMIN CONTROL (EMPLOYEES, TEAMS, PROJECT MANAGERS & DEFAULTS) -->
+  <div id="adminControlSection" style="display:none;">
+    <div class="card card-hurix p-3 mb-3 shadow-sm">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <h5 class="fw-bold text-primary mb-1">
+            <i class="fa-solid fa-user-gear me-2"></i>Admin Control — Associate &amp; Project Manager Master
+          </h5>
+          <span class="text-muted small">Add or remove employees, assign teams, project &amp; reporting managers, and update default Client &amp; Project</span>
+        </div>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <button type="button" onclick="openAdminControlEmployeeModal()" class="btn btn-hurix btn-sm fw-bold">
+            <i class="fa-solid fa-user-plus me-1"></i>Add Employee
+          </button>
+          <button type="button" onclick="loadAdminControlData(true)" class="btn btn-outline-primary btn-sm fw-semibold">
+            <i id="acSyncIcon" class="fa-solid fa-rotate me-1"></i>Refresh Directory
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Counters -->
+      <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+          <i class="fa-solid fa-user-check me-1"></i>Active Employees: <strong id="acTotalActiveCount">0</strong>
+        </span>
+        <span class="badge bg-secondary-subtle text-secondary border px-3 py-2">
+          <i class="fa-solid fa-user-slash me-1"></i>Inactive / Removed: <strong id="acTotalInactiveCount">0</strong>
+        </span>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+          <i class="fa-solid fa-people-group me-1"></i>Teams: <strong id="acTotalTeamsCount">0</strong>
+        </span>
+        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2">
+          <i class="fa-solid fa-user-tie me-1"></i>Project Managers: <strong id="acTotalPMCount">0</strong>
+        </span>
+      </div>
+    </div>
+
+    <!-- Directory Filter Bar -->
+    <div class="card card-hurix p-3 mb-3 shadow-sm">
+      <div class="row g-2 align-items-end">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label small fw-bold mb-1">Search Directory</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted small"></i></span>
+            <input type="text" id="acSearchInput" class="form-control"
+              placeholder="Name, Emp ID, email, team, manager..." oninput="renderAdminControlTable()">
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small fw-bold mb-1">Account Status</label>
+          <select id="acFilterStatus" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Accounts</option>
+            <option value="ACTIVE" selected>Active Only</option>
+            <option value="INACTIVE">Inactive / Removed</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Team</label>
+          <select id="acFilterTeam" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Teams</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Project Manager</label>
+          <select id="acFilterPM" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All PMs</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Default Client</label>
+          <select id="acFilterClient" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Clients</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- User Master Directory Table -->
+    <div class="card card-hurix p-4 mb-4 shadow-sm">
+      <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+        <table class="table table-hurix table-hover align-middle mb-0" style="font-size: 0.85rem;">
+          <thead class="table-light sticky-top">
+            <tr>
+              <th style="width: 35px;">#</th>
+              <th style="min-width: 190px;">Employee</th>
+              <th style="min-width: 130px;">Team / Role / Shift</th>
+              <th style="min-width: 175px;">Project &amp; Reporting Manager</th>
+              <th style="min-width: 170px;">Default Client &amp; Project</th>
+              <th style="width: 100px;" class="text-center">Status</th>
+              <th style="min-width: 210px;" class="text-center">Admin Control Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminControlTableBody">
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">
+                <i class="fa-solid fa-spinner fa-spin me-2"></i>Loading User Master directory...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -2589,6 +2735,150 @@ window.google.script.run = {
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" id="adminAssignSubmitBtn" class="btn btn-hurix px-4">
             <i class="fa-solid fa-floppy-disk me-1"></i>Save Assignment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN CONTROL: ADD / EDIT EMPLOYEE MODAL -->
+<div class="modal fade" id="adminControlEmployeeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content modal-content-hurix p-3">
+      <div class="modal-header border-0 pb-1">
+        <h5 class="modal-title fw-bold text-primary" id="acModalTitle">
+          <i class="fa-solid fa-user-plus me-2"></i>Add New Employee
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form onsubmit="handleAdminControlEmployeeSubmit(event)">
+        <input type="hidden" id="acModalMode" value="create">
+        <input type="hidden" id="acOriginalEmpId" value="">
+        <div class="modal-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Employee ID <span class="text-danger">*</span></label>
+              <input type="text" id="acEmpId" class="form-control fw-semibold" placeholder="e.g. CC1830" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" id="acEmpName" class="form-control fw-semibold" placeholder="Associate full name" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Work Email <span class="text-danger">*</span></label>
+              <input type="email" id="acEmail" class="form-control" placeholder="name@hurix.ai" required>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Team <span class="text-danger">*</span></label>
+              <input type="text" id="acTeam" list="acTeamList" class="form-control" placeholder="e.g. Annotation" required>
+              <datalist id="acTeamList">
+                <option value="Annotation"></option>
+                <option value="Quality"></option>
+                <option value="Engineering"></option>
+                <option value="Operations"></option>
+                <option value="Management"></option>
+              </datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Project Manager</label>
+              <input type="text" id="acProjectManager" list="acPMList" class="form-control" placeholder="e.g. Dinesh Kumar Rajagopal">
+              <datalist id="acPMList"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Reporting Manager</label>
+              <input type="text" id="acReportingManager" list="acRMList" class="form-control" placeholder="e.g. Arunprakash B">
+              <datalist id="acRMList"></datalist>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3 p-2.5 rounded-3 border bg-light" style="padding: 10px 8px;">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-primary">Default Client <span class="text-danger">*</span></label>
+              <select id="acDefaultClient" class="form-select fw-semibold" onchange="onAdminControlClientChange()" required>
+                <option value="">-- Select Default Client --</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-primary">Default Project <span class="text-danger">*</span></label>
+              <select id="acDefaultProject" class="form-select fw-semibold" onchange="onAdminControlProjectChange()" required>
+                <option value="">-- Select Default Project --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Portal Role</label>
+              <select id="acAppRole" class="form-select">
+                <option value="User">User</option>
+                <option value="Admin">Admin</option>
+                <option value="Manager">Manager</option>
+                <option value="Executive">Executive</option>
+                <option value="Management Admin">Management Admin</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Default Shift</label>
+              <select id="acDefaultShift" class="form-select">
+                <option value="General">General (8h)</option>
+                <option value="1st">1st Shift (7h)</option>
+                <option value="Afternoon">Afternoon (7h)</option>
+                <option value="2nd">2nd Shift (7h)</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Work Mode</label>
+              <select id="acWorkMode" class="form-select">
+                <option value="Office">Office</option>
+                <option value="WFH">WFH</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Designation</label>
+              <input type="text" id="acDesignation" list="acDesigList" class="form-control" placeholder="e.g. Associates, TL, PM">
+              <datalist id="acDesigList">
+                <option value="Associates"></option>
+                <option value="TL"></option>
+                <option value="Lead"></option>
+                <option value="Manager"></option>
+                <option value="QA"></option>
+                <option value="Support"></option>
+                <option value="SME"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Portal Password</label>
+              <input type="text" id="acPassword" class="form-control" placeholder="Default: Hurix@123">
+              <div id="acPasswordHint" class="form-text" style="font-size: 0.72rem;">
+                Initial password for manual login (leave blank for Hurix@123).
+              </div>
+            </div>
+            <div class="col-md-6 pt-md-3">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="acIsActive" checked>
+                <label class="form-check-label small fw-bold" for="acIsActive">Account Active (Can Login)</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="acSyncTodayAtt" checked>
+                <label class="form-check-label small" for="acSyncTodayAtt">
+                  Sync today's existing Attendance record with new Default Client/Project &amp; Shift
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="acSubmitBtn" class="btn btn-hurix px-4">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save Employee
           </button>
         </div>
       </form>
@@ -2968,18 +3258,21 @@ window.google.script.run = {
 
       var userBtn = document.getElementById('userPortalBtn');
       var adminBtn = document.getElementById('adminBtn');
+      var adminControlBtn = document.getElementById('adminControlBtn');
       var savedView = safeGetStorage('hurix_active_view') || (isAdmin ? 'ADMIN' : 'USER');
-      if (isMgmtAdmin) savedView = 'ADMIN';
+      if (isMgmtAdmin && savedView === 'USER') savedView = 'ADMIN';
       if (!isAdmin) savedView = 'USER';
 
       if (isAdmin) {
         if (adminBtn) adminBtn.classList.remove('d-none');
+        if (adminControlBtn) adminControlBtn.classList.remove('d-none');
         if (userBtn) {
           if (isMgmtAdmin) userBtn.classList.add('d-none');
           else userBtn.classList.remove('d-none');
         }
       } else {
         if (adminBtn) adminBtn.classList.add('d-none');
+        if (adminControlBtn) adminControlBtn.classList.add('d-none');
         if (userBtn) userBtn.classList.remove('d-none');
       }
       switchView(savedView);
@@ -3172,7 +3465,7 @@ window.google.script.run = {
       }
     }
 
-    // Switch between User Portal & Management Dashboard
+    // Switch between User Portal, Management Dashboard & Admin Control
     function switchView(viewName) {
       var userRole = currentUser ? String(currentUser.app_role || currentUser.role || currentUser['App Role'] || currentUser['app_role'] || '').trim().toLowerCase() : 'user';
       var isMgmtAdmin = (userRole === 'management admin' || userRole === 'management_admin' || userRole === 'management' || userRole === 'super admin' || userRole === 'superadmin' || userRole === 'executive' || userRole === 'mgmt admin');
@@ -3181,28 +3474,54 @@ window.google.script.run = {
       // Security enforcement: Non-admin users can ONLY access USER view. Management Admins CANNOT access USER view.
       if (isMgmtAdmin && viewName === 'USER') {
         viewName = 'ADMIN';
-      } else if (!isAdmin && viewName === 'ADMIN') {
+      } else if (!isAdmin && (viewName === 'ADMIN' || viewName === 'ADMIN_CONTROL')) {
         viewName = 'USER';
       }
 
       var userContainer = document.getElementById('userViewContainer');
       var adminContainer = document.getElementById('adminViewContainer');
+      var analyticsSec = document.getElementById('adminAnalyticsSection');
+      var controlSec = document.getElementById('adminControlSection');
       var userBtn = document.getElementById('userPortalBtn');
       var adminBtn = document.getElementById('adminBtn');
+      var adminControlBtn = document.getElementById('adminControlBtn');
+      var tabAnalyticsBtn = document.getElementById('adminTabAnalyticsBtn');
+      var tabControlBtn = document.getElementById('adminTabControlBtn');
 
       if (!isAdmin) {
         if (adminBtn) adminBtn.classList.add('d-none');
+        if (adminControlBtn) adminControlBtn.classList.add('d-none');
       } else {
         if (adminBtn) adminBtn.classList.remove('d-none');
+        if (adminControlBtn) adminControlBtn.classList.remove('d-none');
       }
 
-      if (viewName === 'ADMIN' && isAdmin) {
+      if (viewName === 'ADMIN_CONTROL' && isAdmin) {
+        safeSetStorage('hurix_active_view', 'ADMIN_CONTROL');
+        stopAdminAutoRefresh();
+        if (userContainer) userContainer.style.display = 'none';
+        if (adminContainer) adminContainer.style.display = 'block';
+        if (analyticsSec) analyticsSec.style.display = 'none';
+        if (controlSec) controlSec.style.display = 'block';
+
+        if (userBtn) userBtn.className = 'btn btn-outline-light btn-sm me-2 fw-semibold' + (isMgmtAdmin ? ' d-none' : '');
+        if (adminBtn) adminBtn.className = 'btn btn-outline-warning text-white btn-sm fw-semibold me-2';
+        if (adminControlBtn) adminControlBtn.className = 'btn btn-warning btn-sm fw-bold text-dark me-2';
+        if (tabAnalyticsBtn) tabAnalyticsBtn.className = 'nav-link fw-bold px-3 py-2 text-dark';
+        if (tabControlBtn) tabControlBtn.className = 'nav-link active fw-bold px-3 py-2';
+        loadAdminControlData(false);
+      } else if (viewName === 'ADMIN' && isAdmin) {
         safeSetStorage('hurix_active_view', 'ADMIN');
         if (userContainer) userContainer.style.display = 'none';
         if (adminContainer) adminContainer.style.display = 'block';
+        if (analyticsSec) analyticsSec.style.display = 'block';
+        if (controlSec) controlSec.style.display = 'none';
 
-        if (userBtn) userBtn.className = 'btn btn-outline-light btn-sm me-2 fw-semibold';
+        if (userBtn) userBtn.className = 'btn btn-outline-light btn-sm me-2 fw-semibold' + (isMgmtAdmin ? ' d-none' : '');
         if (adminBtn) adminBtn.className = 'btn btn-warning btn-sm fw-bold text-dark me-2';
+        if (adminControlBtn) adminControlBtn.className = 'btn btn-outline-light btn-sm fw-semibold me-2';
+        if (tabAnalyticsBtn) tabAnalyticsBtn.className = 'nav-link active fw-bold px-3 py-2';
+        if (tabControlBtn) tabControlBtn.className = 'nav-link fw-bold px-3 py-2 text-dark';
         loadAdminDashboardData(false);
         startAdminAutoRefresh();
       } else { // USER
@@ -3213,6 +3532,7 @@ window.google.script.run = {
 
         if (userBtn) userBtn.className = 'btn btn-warning btn-sm me-2 fw-bold text-dark';
         if (adminBtn) adminBtn.className = 'btn btn-outline-warning text-white btn-sm fw-semibold me-2' + (isAdmin ? '' : ' d-none');
+        if (adminControlBtn) adminControlBtn.className = 'btn btn-outline-light btn-sm fw-semibold me-2' + (isAdmin ? '' : ' d-none');
       }
     }
 
@@ -4520,7 +4840,8 @@ window.google.script.run = {
       if (seconds > 0) {
         adminAutoRefreshInterval = setInterval(function () {
           var adminContainer = document.getElementById('adminViewContainer');
-          if (adminContainer && adminContainer.style.display !== 'none') {
+          var analyticsSec = document.getElementById('adminAnalyticsSection');
+          if (adminContainer && adminContainer.style.display !== 'none' && (!analyticsSec || analyticsSec.style.display !== 'none')) {
             loadAdminDashboardData(true);
           }
         }, seconds * 1000);
@@ -4576,7 +4897,8 @@ window.google.script.run = {
         stopAdminAutoRefresh();
       } else {
         var adminContainer = document.getElementById('adminViewContainer');
-        if (adminContainer && adminContainer.style.display !== 'none') {
+        var analyticsSec = document.getElementById('adminAnalyticsSection');
+        if (adminContainer && adminContainer.style.display !== 'none' && (!analyticsSec || analyticsSec.style.display !== 'none')) {
           startAdminAutoRefresh();
         }
       }
@@ -4670,7 +4992,16 @@ window.google.script.run = {
     }
 
     function filterAdminStaffTable() {
-      var query = document.getElementById('adminSearchInput') ? document.getElementById('adminSearchInput').value.toLowerCase().trim() : '';
+      var adminSearch = document.getElementById('adminSearchInput');
+      var rosterSearch = document.getElementById('rosterSearchInput');
+      if (adminSearch && rosterSearch && document.activeElement === adminSearch) {
+        rosterSearch.value = adminSearch.value;
+      }
+      if (typeof applyRosterDynamicFilters === 'function' && adminDataCache && adminDataCache.employeeStatusList) {
+        applyRosterDynamicFilters();
+        return;
+      }
+      var query = adminSearch ? adminSearch.value.toLowerCase().trim() : '';
       var rows = document.querySelectorAll('#adminStaffTableBody tr');
       rows.forEach(function (r) {
         if (r.querySelector('td[colspan]')) return;
@@ -4684,6 +5015,7 @@ window.google.script.run = {
     }
 
     function loadAdminDashboardData(isSilent) {
+      if (typeof rosterDateCache !== 'undefined') rosterDateCache = {};
       var dateElem = document.getElementById('adminFilterDate');
       var dateVal = dateElem ? dateElem.value : '';
       if (!dateVal) {
@@ -4758,6 +5090,7 @@ window.google.script.run = {
           summary: {
             totalEmployees: 2,
             clockedInCount: 2,
+            notClockedInCount: 0,
             leaveCount: 0,
             totalLeaveHours: 0.0,
             totalShiftHours: 16.0,
@@ -4890,10 +5223,17 @@ window.google.script.run = {
             { client: 'iMerit', project: 'Pravah', hours: 9.5, percentage: 61.3 },
             { client: 'Hurix', project: 'HDS', hours: 6.0, percentage: 38.7 }
           ],
-          employeeStatusList: [
-            { emp_id: 'CC1778', emp_name: 'Arunprakash B', team: 'Annotation', work_mode: 'Office', shift_type: 'General', shift_status: 'OPEN', days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 8.0, total_task_hours: 8.0, primary_client: 'iMerit', primary_project: 'Pravah', activity_breakdown: { 'Production': 6.0, 'Client Meeting': 1.0, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 0.5, 'Idle': 0, 'Down Time': 0 }, tasks: [] },
-            { emp_id: 'CC1770', emp_name: 'Logesh G', team: 'Annotation', work_mode: 'Office', shift_type: '1st', shift_status: 'OPEN', days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 7.0, total_task_hours: 7.5, primary_client: 'Hurix', primary_project: 'HDS', activity_breakdown: { 'Production': 5.5, 'Client Meeting': 0.5, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 1.0, 'Idle': 0, 'Down Time': 0 }, tasks: [] }
-          ],
+          employeeStatusList: (function () {
+            var d = (typeof dateVal !== 'undefined' && dateVal) ? dateVal : getLocalTodayIso();
+            var rec1 = { date: d, shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', net_shift_hours: 8.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 8.0, tasks_count: 0, tasks: [], activity_breakdown: { 'Production': 6.0, 'Client Meeting': 1.0, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 0.5, 'Idle': 0, 'Down Time': 0 } };
+            var rec2 = { date: d, shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '06:00:00.000', shift_end_time: '', net_shift_hours: 7.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 7.5, tasks_count: 0, tasks: [], activity_breakdown: { 'Production': 5.5, 'Client Meeting': 0.5, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 1.0, 'Idle': 0, 'Down Time': 0 } };
+            var dr1 = {}; dr1[d] = rec1;
+            var dr2 = {}; dr2[d] = rec2;
+            return [
+              { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: 'arunprakash.b@hurix.com', app_role: 'Admin', team: 'Annotation', work_mode: 'Office', shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 8.0, total_task_hours: 8.0, primary_client: 'iMerit', primary_project: 'Pravah', activity_breakdown: rec1.activity_breakdown, tasks: [], daily_records: dr1 },
+              { emp_id: 'CC1770', emp_name: 'Logesh G', email: 'logesh.g@hurix.com', app_role: 'User', team: 'Annotation', work_mode: 'Office', shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '06:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 7.0, total_task_hours: 7.5, primary_client: 'Hurix', primary_project: 'HDS', activity_breakdown: rec2.activity_breakdown, tasks: [], daily_records: dr2 }
+            ];
+          })(),
           leaveQueue: []
         };
         adminDataCache = mockRes;
@@ -4966,6 +5306,18 @@ window.google.script.run = {
         if (document.getElementById('adminTotalStaff')) document.getElementById('adminTotalStaff').textContent = sum.totalEmployees || 0;
         if (document.getElementById('adminClockedInSub')) document.getElementById('adminClockedInSub').textContent = sum.clockedInCount || 0;
         if (document.getElementById('adminClockedIn')) document.getElementById('adminClockedIn').textContent = sum.clockedInCount || 0;
+        var notClockedEl = document.getElementById('adminNotClockedInVal');
+        if (notClockedEl) {
+          var notClockedCnt = (sum.notClockedInCount !== undefined && sum.notClockedInCount !== null)
+            ? Number(sum.notClockedInCount)
+            : (Array.isArray(data.employeeStatusList)
+              ? data.employeeStatusList.filter(function (e) {
+                  var cat = getNormalizedAttendanceCategory(e);
+                  return !isResourceClockedIn(e) && !isResourceOnLeave(e) && cat !== 'WO' && cat !== 'HOLIDAY';
+                }).length
+              : Math.max(0, (Number(sum.totalEmployees) || 0) - (Number(sum.clockedInCount) || 0) - (Number(sum.leaveCount) || 0)));
+          notClockedEl.textContent = isNaN(notClockedCnt) ? 0 : notClockedCnt;
+        }
 
         if (document.getElementById('adminOnLeaveCnt')) document.getElementById('adminOnLeaveCnt').textContent = sum.leaveCount || 0;
         if (document.getElementById('adminTotalLeaveHoursVal')) {
@@ -5088,223 +5440,30 @@ window.google.script.run = {
           }
         }
 
-        // Render Activity Breakdown Bars (#activityBreakdownContainer)
-        var actContainer = document.getElementById('activityBreakdownContainer');
-        if (actContainer) {
-          actContainer.innerHTML = '';
-          var actList = data.timeByActivity || [];
-          if (actList.length === 0) {
-            actContainer.innerHTML = '<div class="text-center py-4 text-muted">No activity time logged in this period.</div>';
-          } else {
-            var colorMap = {
-              'Production': '#10b981',
-              'Support': '#0284c7',
-              'Client Meeting': '#3b82f6',
-              'Internal Meeting': '#8b5cf6',
-              'Training (Material Go-Through)': '#f59e0b',
-              'Idle': '#64748b',
-              'Down Time': '#ef4444'
-            };
-
-            actList.forEach(function (item) {
-              var color = colorMap[item.activity] || '#0082c8';
-              var rowDiv = document.createElement('div');
-              rowDiv.innerHTML = `
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                  <span class="small fw-bold text-dark">
-                    <span class="d-inline-block rounded-circle me-1.5" style="width: 10px; height: 10px; background-color: ${color};"></span>
-                    ${escapeHtml(item.activity)}
-                  </span>
-                  <span class="small text-muted">
-                    <strong class="text-dark">${item.hours.toFixed(2)} hrs</strong> (${item.percentage}%)
-                  </span>
-                </div>
-                <div class="progress" style="height: 8px;">
-                  <div class="progress-bar" role="progressbar" style="width: ${item.percentage}%; background-color: ${color};" aria-valuenow="${item.percentage}" aria-valuemin="0" aria-valuemax="100"></div>
-                </div>
-              `;
-              actContainer.appendChild(rowDiv);
-            });
-          }
-        }
-
-        // Render Client Breakdown Table (#clientBreakdownTableBody)
-        var clientBody = document.getElementById('clientBreakdownTableBody');
-        if (clientBody) {
-          clientBody.innerHTML = '';
-          var clientList = data.timeByClient || [];
-          if (clientList.length === 0) {
-            clientBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No client logs recorded in this period.</td></tr>';
-          } else {
-            clientList.forEach(function (c) {
-              var tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td><span class="fw-bold text-dark">${escapeHtml(c.client)}</span></td>
-                <td class="text-end fw-bold text-primary">${c.hours.toFixed(2)} hrs</td>
-                <td class="text-end"><span class="badge bg-light text-secondary border">${c.percentage}%</span></td>
-              `;
-              clientBody.appendChild(tr);
-            });
-          }
-        }
-
-        // Render Project Breakdown Table (#projectBreakdownTableBody)
-        var projBody = document.getElementById('projectBreakdownTableBody');
-        if (projBody) {
-          projBody.innerHTML = '';
-          var projList = data.timeByProject || [];
-          if (projList.length === 0) {
-            projBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No project logs recorded in this period.</td></tr>';
-          } else {
-            projList.forEach(function (p) {
-              var tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td><span class="fw-bold text-dark">${escapeHtml(p.project)}</span></td>
-                <td><span class="badge bg-light text-muted border">${escapeHtml(p.client)}</span></td>
-                <td class="text-end fw-bold text-primary">${p.hours.toFixed(2)} hrs</td>
-                <td class="text-end"><span class="badge bg-light text-secondary border">${p.percentage}%</span></td>
-              `;
-              projBody.appendChild(tr);
-            });
-          }
-        }
-
-        // Render Consolidated Associate Roster Table (#adminStaffTableBody)
+        // Render Consolidated Associate Roster Table (#adminStaffTableBody) via Dynamic Filter Engine
         var staffBody = document.getElementById('adminStaffTableBody');
         var staffFoot = document.getElementById('adminStaffTableFoot');
         if (staffBody) {
           staffBody.innerHTML = '';
           if (staffFoot) staffFoot.innerHTML = '';
 
-          var staffList = data.employeeStatusList || [];
-          if (staffList.length === 0) {
-            staffBody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">No associates found matching filter criteria.</td></tr>';
+          var rosterDateFilterEl = document.getElementById('rosterFilterDate');
+          var activeRosterDate = rosterDateFilterEl ? String(rosterDateFilterEl.value || '').trim() : '';
+          var dr = data.dateRange || {};
+          var isDateOutsideLoadedRange = Boolean(
+            activeRosterDate &&
+            (!(dr.start && dr.end) || activeRosterDate < dr.start || activeRosterDate > dr.end) &&
+            activeRosterDate !== String(data.targetDate || '') &&
+            !rosterDateCache[activeRosterDate]
+          );
+
+          if (isDateOutsideLoadedRange) {
+            updateKpiCardActiveUI();
+            onRosterDateFilterChange();
           } else {
-            var sumNetShift = 0;
-            var sumLeaveHours = 0;
-            var sumWorkLogs = 0;
-
-            staffList.forEach(function (emp, idx) {
-              var netShift = Number(emp.net_shift_hours || emp.total_shift_hours) || 0;
-              var leaveHrs = Number(emp.leave_hours) || 0;
-              var workLogs = Number(emp.total_task_hours || emp.actual_worked_hours) || 0;
-              sumNetShift += netShift;
-              sumLeaveHours += leaveHrs;
-              sumWorkLogs += workLogs;
-
-              var isWO = (emp.attendance_status === 'WO' || emp.shift_status === 'WO');
-              var isHol = (emp.attendance_status === 'HOLIDAY' || emp.shift_status === 'HOLIDAY');
-
-              var statusBadge = '<span class="badge bg-secondary-subtle text-secondary border">Not Clocked</span>';
-              if (isWO) {
-                statusBadge = '<span class="badge bg-secondary text-white"><i class="fa-solid fa-bed me-1"></i>Week Off (WO)</span>';
-              } else if (isHol) {
-                statusBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="fa-solid fa-champagne-glasses me-1"></i>Holiday</span>';
-              } else if (emp.shift_status === 'OPEN') {
-                statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-circle text-success me-1" style="font-size:0.5rem;"></i>Clocked In</span>';
-              } else if (emp.shift_status === 'CLOSED') {
-                statusBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Completed</span>';
-              } else if (emp.days_leave > 0) {
-                statusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Leave</span>';
-              }
-
-              var safeEmpId = escapeHtml(emp.emp_id || '');
-              var safeEmpIdAttr = escapeHtmlAttr(String(emp.emp_id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-              var safeEmpName = escapeHtml(emp.emp_name || '');
-              var safeEmpNameAttr = escapeHtmlAttr(emp.emp_name || '');
-              var safeTeam = escapeHtml(emp.team || 'Annotation');
-              var safePrimClient = escapeHtml(emp.primary_client || 'General');
-              var safePrimProj = escapeHtml(emp.primary_project || 'Standard');
-              var safeShiftType = escapeHtml(emp.shift_type || 'General');
-
-              var shiftBadge = `<span class="badge bg-light text-primary border me-1 cursor-pointer" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}', 'Shift_Update')" style="font-size:0.75rem; cursor:pointer;" title="Click to modify shift for ${safeEmpNameAttr}"><i class="fa-solid fa-clock me-1"></i>${safeShiftType} <i class="fa-solid fa-pencil ms-0.5" style="font-size:0.6rem;"></i></span>`;
-              var periodDaysText = (data.period !== 'day') ? `<div class="small text-muted mt-0.5">${emp.days_worked || 0}d worked</div>` : '';
-
-              // Mini Activity Breakdown Badges
-              var actB = emp.activity_breakdown || {};
-              var prodB = Number(actB['Production'] || 0);
-              var suppB = Number(actB['Support'] || 0);
-              var meetB = Number((actB['Client Meeting'] || 0) + (actB['Internal Meeting'] || 0));
-              var trainB = Number(actB['Training (Material Go-Through)'] || 0);
-              var idleB = Number(actB['Idle'] || 0);
-              var downB = Number(actB['Down Time'] || 0);
-
-              var breakdownHtml = `
-                <div class="d-flex flex-wrap gap-1 align-items-center">
-                  ${prodB > 0 ? `<span class="badge bg-success-subtle text-success border border-success-subtle" title="Production: ${prodB.toFixed(1)}h">Prod: ${prodB.toFixed(1)}h</span>` : ''}
-                  ${suppB > 0 ? `<span class="badge bg-info-subtle text-info border border-info-subtle" style="background:#e0f2fe;color:#0284c7;" title="Support: ${suppB.toFixed(1)}h">Supp: ${suppB.toFixed(1)}h</span>` : ''}
-                  ${meetB > 0 ? `<span class="badge bg-purple-subtle text-purple border" style="background:#f3e8ff;color:#7e22ce;" title="Meetings: ${meetB.toFixed(1)}h">Meet: ${meetB.toFixed(1)}h</span>` : ''}
-                  ${trainB > 0 ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" title="Training: ${trainB.toFixed(1)}h">Train: ${trainB.toFixed(1)}h</span>` : ''}
-                  ${idleB > 0 ? `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" title="Idle: ${idleB.toFixed(1)}h">Idle: ${idleB.toFixed(1)}h</span>` : ''}
-                  ${downB > 0 ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="Down Time: ${downB.toFixed(1)}h">Down: ${downB.toFixed(1)}h</span>` : ''}
-                  ${(prodB === 0 && suppB === 0 && meetB === 0 && trainB === 0 && idleB === 0 && downB === 0) ? `<span class="text-muted small">No activity logged</span>` : ''}
-                </div>
-              `;
-
-              var tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td>
-                  <div class="fw-bold text-dark">${safeEmpName}</div>
-                  <div class="small text-muted">${safeEmpId} • <span class="badge bg-light text-muted border">${safeTeam}</span></div>
-                </td>
-                <td onclick="openAdminAssignmentModal('${safeEmpIdAttr}')" style="cursor: pointer;" title="Click to change Client / Project">
-                  <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div>
-                      <div class="fw-semibold text-dark">${safePrimClient}</div>
-                      <small class="text-muted">${safePrimProj}</small>
-                    </div>
-                    <i class="fa-solid fa-pen-to-square text-primary opacity-75 small"></i>
-                  </div>
-                </td>
-                <td>
-                  <div class="d-flex flex-column gap-1">
-                    <div>${shiftBadge}</div>
-                    <div>${statusBadge}</div>
-                    ${periodDaysText}
-                  </div>
-                </td>
-                <td class="text-end fw-bold text-info">${netShift.toFixed(2)} hrs</td>
-                <td class="text-end fw-bold text-danger">${leaveHrs > 0 ? leaveHrs.toFixed(2) + ' hrs' : '<span class="text-muted fw-normal">--</span>'}</td>
-                <td class="text-end fw-bold text-primary">${workLogs.toFixed(2)} hrs</td>
-                <td>${breakdownHtml}</td>
-                <td class="text-center">
-                  <div class="d-inline-flex align-items-center gap-1">
-                    <button onclick="inspectEmpWorkLogs('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-2" title="Inspect Work Logs">
-                      <i class="fa-solid fa-list-check me-1"></i>Logs (${emp.tasks_count || (emp.tasks ? emp.tasks.length : 0)})
-                    </button>
-                    <button type="button" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-1.5" style="font-size: 0.72rem; font-weight: 600;" title="Modify Shift or Record Attendance/Leave for ${safeEmpNameAttr}">
-                      <i class="fa-solid fa-user-pen me-1"></i>Edit
-                    </button>
-                    <div class="btn-group btn-group-sm" role="group">
-                      <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'WO')" 
-                              class="btn ${isWO ? 'btn-secondary text-white' : 'btn-outline-secondary'} py-0 px-1.5" 
-                              style="font-size: 0.72rem; font-weight: 700;" title="${isWO ? 'Click to clear Week Off' : 'Set Week Off (WO)'}">
-                        WO
-                      </button>
-                      <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'HOLIDAY')" 
-                              class="btn ${isHol ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'} py-0 px-1.5" 
-                              style="font-size: 0.72rem; font-weight: 700;" title="${isHol ? 'Click to clear Holiday' : 'Set Holiday'}">
-                        HOL
-                      </button>
-                    </div>
-                  </div>
-                </td>
-              `;
-              staffBody.appendChild(tr);
-            });
-
-            if (staffFoot) {
-              staffFoot.innerHTML = `
-                <tr>
-                  <td colspan="4" class="text-uppercase text-dark text-end">TOTALS (${staffList.length} ASSOCIATES):</td>
-                  <td class="text-end text-info">${sumNetShift.toFixed(2)} hrs</td>
-                  <td class="text-end text-danger">${sumLeaveHours.toFixed(2)} hrs</td>
-                  <td class="text-end text-primary">${sumWorkLogs.toFixed(2)} hrs</td>
-                  <td colspan="2"></td>
-                </tr>
-              `;
-            }
+            populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+            updateKpiCardActiveUI();
+            applyRosterDynamicFilters();
           }
         }
       } catch (renderErr) {
@@ -5316,15 +5475,647 @@ window.google.script.run = {
       }
     }
 
+    var activeKpiDrilldown = null;
+    var rosterDateCache = {};
+    var rosterDateRequestSeq = 0;
+    var currentDisplayedRosterList = [];
+    var KPI_DRILLDOWN_LABELS = {
+      ALL: 'Total Associates',
+      ACTIVE_IN: 'Clocked In / Active',
+      NOT_CLOCKED_IN: 'Not Clocked In',
+      ON_LEAVE: 'On Leave / Absent',
+      SHIFT_HOURS: 'Net Shift Hours',
+      AVAIL_PROD: 'Available Productive Hrs',
+      ACTIVE_PROD: 'Active Productive Hrs',
+      PROD_UTIL: 'Production Utilization',
+      NON_PROD: 'Non-Productive Hrs'
+    };
+
+    function hasRosterTimeStr(val) {
+      if (val === null || val === undefined) return false;
+      var s = String(val).trim();
+      if (!s) return false;
+      var upper = s.toUpperCase();
+      if (upper === '--' || upper === '--:--' || upper === '--:--:--' || upper === '-' || upper === 'N/A' || upper === 'NA' || upper === 'NULL' || upper === 'UNDEFINED' || upper === 'NOT CLOCKED IN' || upper === 'INVALID DATE') {
+        return false;
+      }
+      return true;
+    }
+
+    function formatRosterClockTime(val) {
+      if (!hasRosterTimeStr(val)) return '--';
+      var s = String(val).trim();
+      if (typeof formatAmPmTime === 'function') {
+        return String(formatAmPmTime(s)).replace(/\.(\d{1,3})(?=\s|$)/g, '');
+      }
+      return s.replace(/\.(\d{1,3})(?=\s|$)/g, '');
+    }
+
+    function getNormalizedAttendanceCategory(emp) {
+      if (!emp) return 'NOT_CLOCKED_IN';
+      var att = String(emp.attendance_status || '').trim().toUpperCase();
+      var sh = String(emp.shift_status || '').trim().toUpperCase();
+      var leaveDays = Number(emp.days_leave || 0);
+      var leaveHrs = Number(emp.leave_hours || 0);
+
+      if (att === 'WO' || sh === 'WO' || att.indexOf('WEEK OFF') !== -1 || att.indexOf('WEEKOFF') !== -1) return 'WO';
+      if (att === 'HOLIDAY' || sh === 'HOLIDAY' || att === 'HOL') return 'HOLIDAY';
+      if (att === 'PL' || att.indexOf('PLANNED LEAVE') !== -1) return 'PL';
+      if (att === 'UL' || att.indexOf('UNPLANNED LEAVE') !== -1) return 'UL';
+      if (att === 'HL' || att.indexOf('HALF DAY') !== -1 || att.indexOf('HALF-DAY') !== -1) return 'HL';
+      if (att === 'PERMISSION' || att === 'OD' || att.indexOf('PERMISSION') !== -1 || att.indexOf('ON DUTY') !== -1) return 'PERMISSION';
+      if (att === 'ABSENT' || sh === 'ABSENT') return 'ABSENT';
+      if (att.indexOf('LEAVE') !== -1 || att === 'SL' || att === 'CL' || att === 'EL' || sh === 'LEAVE' || sh === 'ON LEAVE') return 'LEAVE';
+      if (sh === 'OPEN' || sh === 'CLOSED' || att === 'PRESENT') return 'PRESENT';
+      if (leaveDays > 0 || leaveHrs > 0) return 'LEAVE';
+      return 'NOT_CLOCKED_IN';
+    }
+
+    function isResourceOnLeave(emp) {
+      var cat = getNormalizedAttendanceCategory(emp);
+      if (cat === 'PL' || cat === 'UL' || cat === 'HL' || cat === 'LEAVE' || cat === 'PERMISSION') return true;
+      return Number((emp && emp.days_leave) || 0) > 0 || Number((emp && emp.leave_hours) || 0) > 0;
+    }
+
+    function isResourceClockedIn(emp) {
+      if (!emp) return false;
+      var sh = String(emp.shift_status || '').trim().toUpperCase();
+      var att = String(emp.attendance_status || '').trim().toUpperCase();
+      if (sh === 'WO' || sh === 'HOLIDAY' || sh === 'ABSENT' || att === 'WO' || att === 'HOLIDAY' || att === 'ABSENT') {
+        return false;
+      }
+      if (sh === 'OPEN' || sh === 'CLOSED') return true;
+      if (hasRosterTimeStr(emp.shift_start_time)) return true;
+      if (att === 'NOT CLOCKED IN' || att === 'NOT_CLOCKED_IN' || att === 'NOT CLOCKED') return false;
+      var workedDays = Number(emp.days_worked || 0);
+      var netHrs = Number(emp.net_shift_hours || emp.total_shift_hours || 0);
+      if (workedDays > 0 && (att === 'PRESENT' || netHrs > 0)) return true;
+      return false;
+    }
+
+    function isResourceClockedOut(emp) {
+      if (!emp) return false;
+      var sh = String(emp.shift_status || '').trim().toUpperCase();
+      if (sh === 'CLOSED') return true;
+      if (hasRosterTimeStr(emp.shift_end_time)) return true;
+      return false;
+    }
+
+    function getEmployeeActivityStats(emp) {
+      var actB = (emp && emp.activity_breakdown) || {};
+      var prod = Number(actB['Production'] || 0);
+      var supp = Number(actB['Support'] || 0);
+      var meet = Number(actB['Client Meeting'] || 0) + Number(actB['Internal Meeting'] || 0);
+      var train = Number(actB['Training (Material Go-Through)'] || 0);
+      var idle = Number(actB['Idle'] || 0);
+      var down = Number(actB['Down Time'] || 0);
+      var nonProd = meet + train + idle + down;
+      var activeProd = prod + supp;
+      return { prod: prod, supp: supp, meet: meet, train: train, idle: idle, down: down, nonProd: nonProd, activeProd: activeProd };
+    }
+
+    function projectEmployeeForDate(emp, targetDate) {
+      if (!emp || !targetDate) return emp;
+      var dailyMap = emp.daily_records || {};
+      var rec = dailyMap[targetDate];
+      if (!rec && String(emp.target_date || '') === targetDate) {
+        return emp;
+      }
+      if (rec) {
+        return Object.assign({}, emp, {
+          target_date: targetDate,
+          shift_type: rec.shift_type !== undefined ? rec.shift_type : (emp.shift_type || 'General'),
+          shift_status: rec.shift_status !== undefined ? rec.shift_status : 'NOT_CLOCKED_IN',
+          attendance_status: rec.attendance_status !== undefined ? rec.attendance_status : 'Not Clocked In',
+          shift_start_time: rec.shift_start_time || '',
+          shift_end_time: rec.shift_end_time || '',
+          net_shift_hours: Number(rec.net_shift_hours || 0),
+          leave_hours: Number(rec.leave_hours || 0),
+          days_worked: Number(rec.days_worked || 0),
+          days_leave: Number(rec.days_leave || 0),
+          total_task_hours: Number(rec.total_task_hours || 0),
+          tasks_count: rec.tasks_count !== undefined ? Number(rec.tasks_count) : (rec.tasks ? rec.tasks.length : 0),
+          tasks: Array.isArray(rec.tasks) ? rec.tasks : [],
+          activity_breakdown: rec.activity_breakdown || {}
+        });
+      }
+      return Object.assign({}, emp, {
+        target_date: targetDate,
+        shift_status: 'NOT_CLOCKED_IN',
+        attendance_status: 'Not Clocked In',
+        shift_start_time: '',
+        shift_end_time: '',
+        net_shift_hours: 0,
+        leave_hours: 0,
+        days_worked: 0,
+        days_leave: 0,
+        total_task_hours: 0,
+        tasks_count: 0,
+        tasks: [],
+        activity_breakdown: {}
+      });
+    }
+
+    function getRosterEffectiveBaseList() {
+      var list = (adminDataCache && Array.isArray(adminDataCache.employeeStatusList)) ? adminDataCache.employeeStatusList : [];
+      var dateEl = document.getElementById('rosterFilterDate');
+      var selectedDate = dateEl ? String(dateEl.value || '').trim() : '';
+      if (!selectedDate) return list;
+
+      var dr = (adminDataCache && adminDataCache.dateRange) || {};
+      var inLoadedRange = Boolean(
+        (dr.start && dr.end && selectedDate >= dr.start && selectedDate <= dr.end) ||
+        (adminDataCache && String(adminDataCache.targetDate || '') === selectedDate)
+      );
+      if (inLoadedRange) {
+        return list.map(function (emp) { return projectEmployeeForDate(emp, selectedDate); });
+      }
+      if (rosterDateCache[selectedDate]) {
+        return rosterDateCache[selectedDate];
+      }
+      return list.map(function (emp) { return projectEmployeeForDate(emp, selectedDate); });
+    }
+
+    function populateRosterDynamicFilterOptions(baseList) {
+      var teamSelect = document.getElementById('rosterFilterTeam');
+      var roleSelect = document.getElementById('rosterFilterRole');
+      var list = Array.isArray(baseList) ? baseList : [];
+
+      if (teamSelect) {
+        var prevTeam = teamSelect.value || 'ALL';
+        var teamSet = {};
+        list.forEach(function (emp) {
+          var t = String(emp.team || '').trim() || 'Unassigned';
+          teamSet[t] = true;
+        });
+        var teams = Object.keys(teamSet).sort(function (a, b) { return a.localeCompare(b); });
+        teamSelect.innerHTML = '<option value="ALL">All Teams</option>';
+        teams.forEach(function (t) {
+          var opt = document.createElement('option');
+          opt.value = t;
+          opt.textContent = t;
+          teamSelect.appendChild(opt);
+        });
+        teamSelect.value = (prevTeam === 'ALL' || teamSet[prevTeam]) ? prevTeam : 'ALL';
+      }
+
+      if (roleSelect) {
+        var prevRole = roleSelect.value || 'ALL';
+        var roleSet = {};
+        list.forEach(function (emp) {
+          var r = String(emp.app_role || emp.role || 'User').trim() || 'User';
+          roleSet[r] = true;
+        });
+        var roles = Object.keys(roleSet).sort(function (a, b) { return a.localeCompare(b); });
+        roleSelect.innerHTML = '<option value="ALL">All Roles</option>';
+        roles.forEach(function (r) {
+          var opt = document.createElement('option');
+          opt.value = r;
+          opt.textContent = r;
+          roleSelect.appendChild(opt);
+        });
+        roleSelect.value = (prevRole === 'ALL' || roleSet[prevRole]) ? prevRole : 'ALL';
+      }
+    }
+
+    function matchesKpiDrilldown(emp, kpiKey) {
+      if (!kpiKey || kpiKey === 'ALL') return true;
+      var stats = getEmployeeActivityStats(emp);
+      var netShift = Number(emp.net_shift_hours || emp.total_shift_hours || 0);
+      var attCat = getNormalizedAttendanceCategory(emp);
+
+      switch (kpiKey) {
+        case 'ACTIVE_IN':
+          return isResourceClockedIn(emp);
+        case 'NOT_CLOCKED_IN':
+          return !isResourceClockedIn(emp) && !isResourceOnLeave(emp) && attCat !== 'WO' && attCat !== 'HOLIDAY';
+        case 'ON_LEAVE':
+          return isResourceOnLeave(emp);
+        case 'SHIFT_HOURS':
+          return netShift > 0 || isResourceClockedIn(emp);
+        case 'AVAIL_PROD':
+          return (netShift - stats.nonProd) > 0 || (netShift > 0 && !isResourceOnLeave(emp));
+        case 'ACTIVE_PROD':
+          return stats.activeProd > 0;
+        case 'PROD_UTIL':
+          return stats.activeProd > 0 || netShift > 0;
+        case 'NON_PROD':
+          return stats.nonProd > 0;
+        default:
+          return true;
+      }
+    }
+
+    function updateKpiCardActiveUI() {
+      var cards = document.querySelectorAll('[data-kpi-card]');
+      cards.forEach(function (card) {
+        var cardKey = card.getAttribute('data-kpi-card');
+        if (activeKpiDrilldown && cardKey === activeKpiDrilldown) {
+          card.style.boxShadow = '0 0 0 3px rgba(13, 110, 253, 0.35), 0 8px 20px rgba(13, 110, 253, 0.14)';
+          card.style.borderColor = '#0d6efd';
+          card.style.transform = 'translateY(-2px)';
+          card.style.transition = 'all 0.15s ease';
+        } else {
+          card.style.boxShadow = '';
+          card.style.borderColor = '';
+          card.style.transform = '';
+        }
+      });
+
+      var badge = document.getElementById('rosterKpiActiveBadge');
+      var label = document.getElementById('rosterKpiActiveLabel');
+      if (badge && label) {
+        if (activeKpiDrilldown) {
+          label.textContent = 'KPI: ' + (KPI_DRILLDOWN_LABELS[activeKpiDrilldown] || activeKpiDrilldown);
+          badge.classList.remove('d-none');
+        } else {
+          badge.classList.add('d-none');
+        }
+      }
+    }
+
+    function toggleKpiDrilldown(kpiKey) {
+      if (!kpiKey) return;
+      activeKpiDrilldown = (activeKpiDrilldown === kpiKey) ? null : kpiKey;
+      updateKpiCardActiveUI();
+      applyRosterDynamicFilters();
+    }
+
+    function clearKpiDrilldown() {
+      activeKpiDrilldown = null;
+      updateKpiCardActiveUI();
+      applyRosterDynamicFilters();
+    }
+
+    function onRosterSearchInput() {
+      var rosterInput = document.getElementById('rosterSearchInput');
+      var topInput = document.getElementById('adminSearchInput');
+      if (topInput && rosterInput && topInput.value !== rosterInput.value) {
+        topInput.value = rosterInput.value;
+      }
+      applyRosterDynamicFilters();
+    }
+
+    function onRosterDateFilterChange() {
+      var dateEl = document.getElementById('rosterFilterDate');
+      var loadingBadge = document.getElementById('rosterDateLoadingBadge');
+      var selectedDate = dateEl ? String(dateEl.value || '').trim() : '';
+
+      if (!selectedDate) {
+        if (loadingBadge) loadingBadge.classList.add('d-none');
+        populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+        applyRosterDynamicFilters();
+        return;
+      }
+
+      var dr = (adminDataCache && adminDataCache.dateRange) || {};
+      var inLoadedRange = Boolean(
+        (dr.start && dr.end && selectedDate >= dr.start && selectedDate <= dr.end) ||
+        (adminDataCache && String(adminDataCache.targetDate || '') === selectedDate)
+      );
+      if (inLoadedRange || rosterDateCache[selectedDate]) {
+        if (loadingBadge) loadingBadge.classList.add('d-none');
+        populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+        applyRosterDynamicFilters();
+        return;
+      }
+
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        if (loadingBadge) loadingBadge.classList.add('d-none');
+        populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+        applyRosterDynamicFilters();
+        return;
+      }
+
+      var reqSeq = ++rosterDateRequestSeq;
+      if (loadingBadge) loadingBadge.classList.remove('d-none');
+
+      var clientEl = document.getElementById('adminFilterClient');
+      var projectEl = document.getElementById('adminFilterProject');
+      var teamEl = document.getElementById('adminFilterTeam');
+      var shiftEl = document.getElementById('adminFilterShift');
+
+      var payload = {
+        date: selectedDate,
+        client: clientEl ? clientEl.value : 'ALL',
+        project: projectEl ? projectEl.value : 'ALL',
+        team: teamEl ? teamEl.value : 'ALL',
+        shift: shiftEl ? shiftEl.value : 'ALL'
+      };
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (reqSeq === rosterDateRequestSeq && loadingBadge) {
+            loadingBadge.classList.add('d-none');
+          }
+          if (res && res.success && Array.isArray(res.employeeStatusList)) {
+            rosterDateCache[selectedDate] = res.employeeStatusList;
+          }
+          var currentDate = dateEl ? String(dateEl.value || '').trim() : '';
+          if (reqSeq === rosterDateRequestSeq && currentDate === selectedDate) {
+            populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+            applyRosterDynamicFilters();
+          }
+        })
+        .withFailureHandler(function (err) {
+          console.error('getResourceRosterForDate error:', err);
+          if (reqSeq === rosterDateRequestSeq && loadingBadge) {
+            loadingBadge.classList.add('d-none');
+          }
+          var currentDate = dateEl ? String(dateEl.value || '').trim() : '';
+          if (reqSeq === rosterDateRequestSeq && currentDate === selectedDate) {
+            populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+            applyRosterDynamicFilters();
+          }
+        })
+        .getResourceRosterForDate(payload);
+    }
+
+    function clearRosterDynamicFilters() {
+      var rosterInput = document.getElementById('rosterSearchInput');
+      var topInput = document.getElementById('adminSearchInput');
+      var clockInEl = document.getElementById('rosterFilterClockIn');
+      var clockOutEl = document.getElementById('rosterFilterClockOut');
+      var teamEl = document.getElementById('rosterFilterTeam');
+      var roleEl = document.getElementById('rosterFilterRole');
+      var attEl = document.getElementById('rosterFilterAttendance');
+      var dateEl = document.getElementById('rosterFilterDate');
+      var loadingBadge = document.getElementById('rosterDateLoadingBadge');
+
+      if (rosterInput) rosterInput.value = '';
+      if (topInput) topInput.value = '';
+      if (clockInEl) clockInEl.value = 'ALL';
+      if (clockOutEl) clockOutEl.value = 'ALL';
+      if (teamEl) teamEl.value = 'ALL';
+      if (roleEl) roleEl.value = 'ALL';
+      if (attEl) attEl.value = 'ALL';
+      if (dateEl) dateEl.value = '';
+      if (loadingBadge) loadingBadge.classList.add('d-none');
+
+      activeKpiDrilldown = null;
+      updateKpiCardActiveUI();
+      populateRosterDynamicFilterOptions(getRosterEffectiveBaseList());
+      applyRosterDynamicFilters();
+    }
+
+    function applyRosterDynamicFilters() {
+      var baseList = getRosterEffectiveBaseList();
+      var searchVal = ((document.getElementById('rosterSearchInput') || document.getElementById('adminSearchInput') || {}).value || '').trim().toLowerCase();
+      var clockInVal = (document.getElementById('rosterFilterClockIn') || {}).value || 'ALL';
+      var clockOutVal = (document.getElementById('rosterFilterClockOut') || {}).value || 'ALL';
+      var teamVal = (document.getElementById('rosterFilterTeam') || {}).value || 'ALL';
+      var roleVal = (document.getElementById('rosterFilterRole') || {}).value || 'ALL';
+      var attVal = (document.getElementById('rosterFilterAttendance') || {}).value || 'ALL';
+      var dateVal = ((document.getElementById('rosterFilterDate') || {}).value || '').trim();
+
+      var filteredList = baseList.filter(function (emp) {
+        if (!matchesKpiDrilldown(emp, activeKpiDrilldown)) return false;
+
+        if (searchVal) {
+          var empName = String(emp.emp_name || '').toLowerCase();
+          var empId = String(emp.emp_id || '').toLowerCase();
+          var empEmail = String(emp.email || '').toLowerCase();
+          if (empName.indexOf(searchVal) === -1 && empId.indexOf(searchVal) === -1 && empEmail.indexOf(searchVal) === -1) {
+            return false;
+          }
+        }
+
+        if (clockInVal === 'CLOCKED_IN' && !isResourceClockedIn(emp)) return false;
+        if (clockInVal === 'NOT_CLOCKED_IN' && isResourceClockedIn(emp)) return false;
+
+        if (clockOutVal === 'CLOCKED_OUT' && !isResourceClockedOut(emp)) return false;
+        if (clockOutVal === 'NOT_CLOCKED_OUT' && isResourceClockedOut(emp)) return false;
+
+        if (teamVal !== 'ALL') {
+          var empTeam = String(emp.team || '').trim() || 'Unassigned';
+          if (empTeam.toLowerCase() !== teamVal.toLowerCase()) return false;
+        }
+
+        if (roleVal !== 'ALL') {
+          var empRole = String(emp.app_role || emp.role || 'User').trim() || 'User';
+          if (empRole.toLowerCase() !== roleVal.toLowerCase()) return false;
+        }
+
+        if (attVal !== 'ALL') {
+          var normAtt = getNormalizedAttendanceCategory(emp);
+          if (attVal === 'LEAVE') {
+            if (!isResourceOnLeave(emp)) return false;
+          } else if (attVal === 'NOT_CLOCKED_IN') {
+            if (isResourceClockedIn(emp) || normAtt === 'WO' || normAtt === 'HOLIDAY' || isResourceOnLeave(emp) || normAtt === 'ABSENT') {
+              return false;
+            }
+          } else if (attVal === 'PRESENT') {
+            if (normAtt !== 'PRESENT' && !(isResourceClockedIn(emp) && normAtt !== 'WO' && normAtt !== 'HOLIDAY' && normAtt !== 'ABSENT')) {
+              return false;
+            }
+          } else if (normAtt !== attVal) {
+            return false;
+          }
+        }
+
+        return true;
+      });
+
+      var clearBtn = document.getElementById('rosterClearFiltersBtn');
+      if (clearBtn) {
+        var hasAnyActive = Boolean(
+          searchVal || clockInVal !== 'ALL' || clockOutVal !== 'ALL' ||
+          teamVal !== 'ALL' || roleVal !== 'ALL' || attVal !== 'ALL' ||
+          dateVal || activeKpiDrilldown
+        );
+        clearBtn.className = hasAnyActive
+          ? 'btn btn-warning text-dark btn-sm fw-semibold'
+          : 'btn btn-outline-secondary btn-sm fw-semibold';
+      }
+
+      currentDisplayedRosterList = filteredList;
+      renderRosterTableRows(filteredList, baseList.length);
+    }
+
+    function renderRosterTableRows(filteredList, totalBaseCount) {
+      var staffBody = document.getElementById('adminStaffTableBody');
+      var staffFoot = document.getElementById('adminStaffTableFoot');
+      var countBadge = document.getElementById('rosterResourceCountBadge');
+      var visibleCount = Array.isArray(filteredList) ? filteredList.length : 0;
+      var totalCount = typeof totalBaseCount === 'number' ? totalBaseCount : visibleCount;
+
+      if (countBadge) {
+        countBadge.textContent = 'Showing ' + visibleCount + ' of ' + totalCount + ' Resources';
+      }
+      if (!staffBody) return;
+
+      staffBody.innerHTML = '';
+      if (staffFoot) staffFoot.innerHTML = '';
+
+      if (visibleCount === 0) {
+        var emptyMsg = totalCount === 0
+          ? 'No associates found matching dashboard filter criteria.'
+          : 'No resources match the selected filters. Click Clear Filters to reset.';
+        staffBody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">' + escapeHtml(emptyMsg) + '</td></tr>';
+        return;
+      }
+
+      var sumNetShift = 0;
+      var sumLeaveHours = 0;
+      var sumWorkLogs = 0;
+      var isMultiDayPeriod = Boolean(adminDataCache && adminDataCache.period && adminDataCache.period !== 'day');
+      var rosterDateEl = document.getElementById('rosterFilterDate');
+      var hasSpecificDateFilter = Boolean(rosterDateEl && String(rosterDateEl.value || '').trim());
+
+      filteredList.forEach(function (emp, idx) {
+        var netShift = Number(emp.net_shift_hours || emp.total_shift_hours) || 0;
+        var leaveHrs = Number(emp.leave_hours) || 0;
+        var workLogs = Number(emp.total_task_hours || emp.actual_worked_hours) || 0;
+        sumNetShift += netShift;
+        sumLeaveHours += leaveHrs;
+        sumWorkLogs += workLogs;
+
+        var normAtt = getNormalizedAttendanceCategory(emp);
+        var isWO = (normAtt === 'WO');
+        var isHol = (normAtt === 'HOLIDAY');
+        var shUpper = String(emp.shift_status || '').trim().toUpperCase();
+
+        var statusBadge = '<span class="badge bg-secondary-subtle text-secondary border">Not Clocked</span>';
+        if (isWO) {
+          statusBadge = '<span class="badge bg-secondary text-white"><i class="fa-solid fa-bed me-1"></i>Week Off (WO)</span>';
+        } else if (isHol) {
+          statusBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="fa-solid fa-champagne-glasses me-1"></i>Holiday</span>';
+        } else if (shUpper === 'OPEN') {
+          statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-circle text-success me-1" style="font-size:0.5rem;"></i>Clocked In</span>';
+        } else if (shUpper === 'CLOSED') {
+          statusBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Completed</span>';
+        } else if (normAtt === 'ABSENT') {
+          statusBadge = '<span class="badge bg-danger text-white">Absent</span>';
+        } else if (normAtt === 'PL' || normAtt === 'UL' || normAtt === 'HL' || normAtt === 'PERMISSION' || normAtt === 'LEAVE' || Number(emp.days_leave || 0) > 0) {
+          var leaveLabel = (normAtt === 'PL' || normAtt === 'UL' || normAtt === 'HL') ? normAtt : (normAtt === 'PERMISSION' ? 'Permission' : 'On Leave');
+          statusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">' + escapeHtml(leaveLabel) + '</span>';
+        } else if (normAtt === 'PRESENT') {
+          statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle">Present</span>';
+        }
+
+        var safeEmpId = escapeHtml(emp.emp_id || '');
+        var safeEmpIdAttr = escapeHtmlAttr(String(emp.emp_id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        var safeEmpName = escapeHtml(emp.emp_name || '');
+        var safeEmpNameAttr = escapeHtmlAttr(emp.emp_name || '');
+        var safeTeam = escapeHtml(emp.team || 'Annotation');
+        var safeRole = escapeHtml(emp.app_role || emp.role || 'User');
+        var safeEmail = escapeHtml(emp.email || '');
+        var safePrimClient = escapeHtml(emp.primary_client || 'General');
+        var safePrimProj = escapeHtml(emp.primary_project || 'Standard');
+        var safeShiftType = escapeHtml(emp.shift_type || 'General');
+
+        var shiftBadge = `<span class="badge bg-light text-primary border me-1 cursor-pointer" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}', 'Shift_Update')" style="font-size:0.75rem; cursor:pointer;" title="Click to modify shift for ${safeEmpNameAttr}"><i class="fa-solid fa-clock me-1"></i>${safeShiftType} <i class="fa-solid fa-pencil ms-0.5" style="font-size:0.6rem;"></i></span>`;
+        var periodDaysText = (isMultiDayPeriod && !hasSpecificDateFilter) ? `<div class="small text-muted mt-0.5">${emp.days_worked || 0}d worked</div>` : '';
+
+        var hasIn = hasRosterTimeStr(emp.shift_start_time);
+        var hasOut = hasRosterTimeStr(emp.shift_end_time);
+        var inOutLine = (hasIn || hasOut)
+          ? `<div class="text-muted mt-0.5" style="font-size:0.7rem;">${hasIn ? 'In: ' + escapeHtml(formatRosterClockTime(emp.shift_start_time)) : ''}${hasIn && hasOut ? ' • ' : ''}${hasOut ? 'Out: ' + escapeHtml(formatRosterClockTime(emp.shift_end_time)) : ''}</div>`
+          : '';
+
+        var stats = getEmployeeActivityStats(emp);
+        var breakdownHtml = `
+          <div class="d-flex flex-wrap gap-1 align-items-center">
+            ${stats.prod > 0 ? `<span class="badge bg-success-subtle text-success border border-success-subtle" title="Production: ${stats.prod.toFixed(1)}h">Prod: ${stats.prod.toFixed(1)}h</span>` : ''}
+            ${stats.supp > 0 ? `<span class="badge bg-info-subtle text-info border border-info-subtle" style="background:#e0f2fe;color:#0284c7;" title="Support: ${stats.supp.toFixed(1)}h">Supp: ${stats.supp.toFixed(1)}h</span>` : ''}
+            ${stats.meet > 0 ? `<span class="badge bg-purple-subtle text-purple border" style="background:#f3e8ff;color:#7e22ce;" title="Meetings: ${stats.meet.toFixed(1)}h">Meet: ${stats.meet.toFixed(1)}h</span>` : ''}
+            ${stats.train > 0 ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" title="Training: ${stats.train.toFixed(1)}h">Train: ${stats.train.toFixed(1)}h</span>` : ''}
+            ${stats.idle > 0 ? `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" title="Idle: ${stats.idle.toFixed(1)}h">Idle: ${stats.idle.toFixed(1)}h</span>` : ''}
+            ${stats.down > 0 ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="Down Time: ${stats.down.toFixed(1)}h">Down: ${stats.down.toFixed(1)}h</span>` : ''}
+            ${(stats.prod === 0 && stats.supp === 0 && stats.meet === 0 && stats.train === 0 && stats.idle === 0 && stats.down === 0) ? `<span class="text-muted small">No activity logged</span>` : ''}
+          </div>
+        `;
+
+        var tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="text-center text-muted fw-bold">${idx + 1}</td>
+          <td title="${safeEmail}">
+            <div class="fw-bold text-dark d-flex align-items-center flex-wrap gap-1">
+              <span>${safeEmpName}</span>
+              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.65rem;">${safeRole}</span>
+            </div>
+            <div class="small text-muted">${safeEmpId} • <span class="badge bg-light text-muted border">${safeTeam}</span></div>
+          </td>
+          <td onclick="openAdminAssignmentModal('${safeEmpIdAttr}')" style="cursor: pointer;" title="Click to change Client / Project">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <div>
+                <div class="fw-semibold text-dark">${safePrimClient}</div>
+                <small class="text-muted">${safePrimProj}</small>
+              </div>
+              <i class="fa-solid fa-pen-to-square text-primary opacity-75 small"></i>
+            </div>
+          </td>
+          <td>
+            <div class="d-flex flex-column gap-1">
+              <div>${shiftBadge}</div>
+              <div>${statusBadge}</div>
+              ${inOutLine}
+              ${periodDaysText}
+            </div>
+          </td>
+          <td class="text-end fw-bold text-info">${netShift.toFixed(2)} hrs</td>
+          <td class="text-end fw-bold text-danger">${leaveHrs > 0 ? leaveHrs.toFixed(2) + ' hrs' : '<span class="text-muted fw-normal">--</span>'}</td>
+          <td class="text-end fw-bold text-primary">${workLogs.toFixed(2)} hrs</td>
+          <td>${breakdownHtml}</td>
+          <td class="text-center">
+            <div class="d-inline-flex align-items-center gap-1">
+              <button onclick="inspectEmpWorkLogs('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-2" title="Inspect Work Logs">
+                <i class="fa-solid fa-list-check me-1"></i>Logs (${emp.tasks_count || (emp.tasks ? emp.tasks.length : 0)})
+              </button>
+              <button type="button" onclick="openManagerManualAttendanceModal('${safeEmpIdAttr}')" class="btn btn-outline-primary btn-sm py-0 px-1.5" style="font-size: 0.72rem; font-weight: 600;" title="Modify Shift or Record Attendance/Leave for ${safeEmpNameAttr}">
+                <i class="fa-solid fa-user-pen me-1"></i>Edit
+              </button>
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'WO')" 
+                        class="btn ${isWO ? 'btn-secondary text-white' : 'btn-outline-secondary'} py-0 px-1.5" 
+                        style="font-size: 0.72rem; font-weight: 700;" title="${isWO ? 'Click to clear Week Off' : 'Set Week Off (WO)'}">
+                  WO
+                </button>
+                <button type="button" onclick="quickToggleScheduleStatus('${safeEmpIdAttr}', 'HOLIDAY')" 
+                        class="btn ${isHol ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark'} py-0 px-1.5" 
+                        style="font-size: 0.72rem; font-weight: 700;" title="${isHol ? 'Click to clear Holiday' : 'Set Holiday'}">
+                  HOL
+                </button>
+              </div>
+            </div>
+          </td>
+        `;
+        staffBody.appendChild(tr);
+      });
+
+      if (staffFoot) {
+        var totalLabel = visibleCount === totalCount
+          ? 'TOTALS (' + visibleCount + ' ASSOCIATES):'
+          : 'TOTALS (' + visibleCount + ' OF ' + totalCount + ' RESOURCES):';
+        staffFoot.innerHTML = `
+          <tr>
+            <td colspan="4" class="text-uppercase text-dark text-end">${escapeHtml(totalLabel)}</td>
+            <td class="text-end text-info">${sumNetShift.toFixed(2)} hrs</td>
+            <td class="text-end text-danger">${sumLeaveHours.toFixed(2)} hrs</td>
+            <td class="text-end text-primary">${sumWorkLogs.toFixed(2)} hrs</td>
+            <td colspan="2"></td>
+          </tr>
+        `;
+      }
+    }
+
     function inspectEmpWorkLogs(empParam) {
-      if (!adminDataCache || !adminDataCache.employeeStatusList || adminDataCache.employeeStatusList.length === 0) return;
+      var displayedPool = (Array.isArray(currentDisplayedRosterList) && currentDisplayedRosterList.length > 0)
+        ? currentDisplayedRosterList
+        : [];
+      var cachePool = (adminDataCache && Array.isArray(adminDataCache.employeeStatusList))
+        ? adminDataCache.employeeStatusList
+        : [];
+      if (displayedPool.length === 0 && cachePool.length === 0) return;
       var emp = null;
       if (typeof empParam === 'number') {
-        emp = adminDataCache.employeeStatusList[empParam];
+        emp = displayedPool[empParam] || cachePool[empParam];
       }
       if (!emp && empParam !== undefined && empParam !== null) {
         var paramStr = String(empParam).trim().toUpperCase();
-        emp = adminDataCache.employeeStatusList.find(function (e) {
+        emp = displayedPool.find(function (e) {
+          return String(e.emp_id).trim().toUpperCase() === paramStr;
+        }) || cachePool.find(function (e) {
           return String(e.emp_id).trim().toUpperCase() === paramStr;
         });
       }
@@ -5524,6 +6315,571 @@ window.google.script.run = {
           remarksElem.placeholder = 'Reason for attendance/leave entry...';
           remarksElem.required = true;
         }
+      }
+    }
+
+    // ==========================================
+    // ADMIN CONTROL TAB CONTROLLER (User_Master Directory CRUD)
+    // ==========================================
+    var adminControlUsersCache = [];
+    var adminControlOptionsCache = { teams: [], projectManagers: [], reportingManagers: [], designations: [] };
+
+    function loadAdminControlData(isSilent) {
+      var tbody = document.getElementById('adminControlTableBody');
+      var syncIcon = document.getElementById('acSyncIcon');
+      if (!isSilent && tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading User Master directory...</td></tr>';
+      }
+      if (syncIcon) syncIcon.classList.add('fa-spin');
+
+      var callerPayload = {
+        caller_emp_id: currentUser ? (currentUser.emp_id || '') : '',
+        caller_email: currentUser ? (currentUser.email || '') : ''
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (syncIcon) syncIcon.classList.remove('fa-spin');
+            if (res && res.success) {
+              adminControlUsersCache = Array.isArray(res.users) ? res.users : [];
+              if (Array.isArray(res.clientMaster) && res.clientMaster.length > 0) {
+                clientMasterData = res.clientMaster;
+              }
+              adminControlOptionsCache = res.options || { teams: [], projectManagers: [], reportingManagers: [], designations: [] };
+              populateAdminControlFiltersAndDatalists();
+              renderAdminControlTable();
+            } else if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">' + escapeHtml((res && res.message) ? res.message : 'Unable to load Admin Control directory.') + '</td></tr>';
+            }
+          })
+          .withFailureHandler(function (err) {
+            if (syncIcon) syncIcon.classList.remove('fa-spin');
+            if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Server error: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</td></tr>';
+            }
+          })
+          .getAdminControlData(callerPayload);
+      } else {
+        if (syncIcon) syncIcon.classList.remove('fa-spin');
+        if (adminControlUsersCache.length === 0) {
+          adminControlUsersCache = [
+            { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: 'arun.prakash@hurix.ai', team: 'Annotation', project_manager: 'Dinesh Kumar Rajagopal', reporting_manager: 'Dinesh Kumar Rajagopal', default_client: 'iMerit', default_project: 'Pravah', app_role: 'Admin', default_shift: 'General', work_mode: 'Office', job_designation: 'Associates', is_active: true },
+            { emp_id: 'CC1770', emp_name: 'Logesh G', email: 'logesh.govindarajan@hurix.ai', team: 'Annotation', project_manager: 'Dinesh Kumar Rajagopal', reporting_manager: 'Arunprakash B', default_client: 'Innodata', default_project: 'LLM', app_role: 'User', default_shift: 'General', work_mode: 'Office', job_designation: 'Associates', is_active: true }
+          ];
+        }
+        populateAdminControlFiltersAndDatalists();
+        renderAdminControlTable();
+      }
+    }
+
+    function populateAdminControlFiltersAndDatalists() {
+      var list = adminControlUsersCache || [];
+      var teamSet = {};
+      var pmSet = {};
+      var rmSet = {};
+      var desigSet = {};
+      var clientSet = {};
+
+      list.forEach(function (u) {
+        if (u.team) teamSet[String(u.team).trim()] = true;
+        if (u.project_manager) pmSet[String(u.project_manager).trim()] = true;
+        if (u.reporting_manager) rmSet[String(u.reporting_manager).trim()] = true;
+        if (u.job_designation) desigSet[String(u.job_designation).trim()] = true;
+        if (u.default_client) clientSet[String(u.default_client).trim()] = true;
+      });
+      (clientMasterData || []).forEach(function (c) {
+        var cn = String(c && (c.client_name || c.client) || '').trim();
+        if (cn) clientSet[cn] = true;
+      });
+
+      var fillSelect = function (id, defaultLabel, items) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var prev = el.value || 'ALL';
+        el.innerHTML = '<option value="ALL">' + escapeHtml(defaultLabel) + '</option>' +
+          items.map(function (v) { return '<option value="' + escapeHtmlAttr(v) + '">' + escapeHtml(v) + '</option>'; }).join('');
+        if (items.indexOf(prev) !== -1) el.value = prev;
+        else el.value = 'ALL';
+      };
+
+      var teams = Object.keys(teamSet).sort();
+      var pms = Object.keys(pmSet).sort();
+      var rms = Object.keys(rmSet).sort();
+      var desigs = Object.keys(desigSet).sort();
+      var clients = Object.keys(clientSet).sort();
+
+      fillSelect('acFilterTeam', 'All Teams', teams);
+      fillSelect('acFilterPM', 'All PMs', pms);
+      fillSelect('acFilterClient', 'All Clients', clients);
+
+      var fillDatalist = function (id, defaults, items) {
+        var dl = document.getElementById(id);
+        if (!dl) return;
+        var seen = {};
+        var merged = [];
+        (defaults || []).concat(items || []).forEach(function (v) {
+          var s = String(v || '').trim();
+          if (s && !seen[s.toLowerCase()]) {
+            seen[s.toLowerCase()] = true;
+            merged.push(s);
+          }
+        });
+        dl.innerHTML = merged.map(function (v) { return '<option value="' + escapeHtmlAttr(v) + '"></option>'; }).join('');
+      };
+
+      fillDatalist('acTeamList', ['Annotation', 'Quality', 'Engineering', 'Operations', 'Management'], teams);
+      fillDatalist('acPMList', [], pms);
+      fillDatalist('acRMList', [], rms);
+      fillDatalist('acDesigList', ['Associates', 'TL', 'Lead', 'Manager', 'QA', 'Support', 'SME'], desigs);
+    }
+
+    function renderAdminControlTable() {
+      var tbody = document.getElementById('adminControlTableBody');
+      if (!tbody) return;
+
+      var q = document.getElementById('acSearchInput') ? String(document.getElementById('acSearchInput').value || '').trim().toLowerCase() : '';
+      var fStatus = document.getElementById('acFilterStatus') ? document.getElementById('acFilterStatus').value : 'ALL';
+      var fTeam = document.getElementById('acFilterTeam') ? document.getElementById('acFilterTeam').value : 'ALL';
+      var fPM = document.getElementById('acFilterPM') ? document.getElementById('acFilterPM').value : 'ALL';
+      var fClient = document.getElementById('acFilterClient') ? document.getElementById('acFilterClient').value : 'ALL';
+
+      var activeCount = 0;
+      var inactiveCount = 0;
+      var allTeams = {};
+      var allPMs = {};
+      (adminControlUsersCache || []).forEach(function (u) {
+        if (u.is_active) activeCount++;
+        else inactiveCount++;
+        if (u.is_active && u.team) allTeams[String(u.team).trim().toLowerCase()] = true;
+        if (u.is_active && u.project_manager) allPMs[String(u.project_manager).trim().toLowerCase()] = true;
+      });
+
+      var elAct = document.getElementById('acTotalActiveCount');
+      var elInact = document.getElementById('acTotalInactiveCount');
+      var elTeams = document.getElementById('acTotalTeamsCount');
+      var elPMs = document.getElementById('acTotalPMCount');
+      if (elAct) elAct.textContent = String(activeCount);
+      if (elInact) elInact.textContent = String(inactiveCount);
+      if (elTeams) elTeams.textContent = String(Object.keys(allTeams).length);
+      if (elPMs) elPMs.textContent = String(Object.keys(allPMs).length);
+
+      var filtered = (adminControlUsersCache || []).filter(function (u) {
+        if (fStatus === 'ACTIVE' && !u.is_active) return false;
+        if (fStatus === 'INACTIVE' && u.is_active) return false;
+        if (fTeam !== 'ALL' && String(u.team || '').trim() !== fTeam) return false;
+        if (fPM !== 'ALL' && String(u.project_manager || '').trim() !== fPM) return false;
+        if (fClient !== 'ALL' && String(u.default_client || '').trim() !== fClient) return false;
+        if (q) {
+          var hay = [u.emp_id, u.emp_name, u.email, u.team, u.project_manager, u.reporting_manager, u.default_client, u.default_project, u.app_role].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No employees match the selected filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      filtered.forEach(function (u, idx) {
+        var eid = String(u.emp_id || '');
+        var safeId = escapeHtml(eid);
+        var safeIdJs = escapeHtmlAttr(eid.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+        var safeName = escapeHtml(u.emp_name || eid);
+        var safeEmail = escapeHtml(u.email || '--');
+        var safeTeam = escapeHtml(u.team || 'Annotation');
+        var safeRole = escapeHtml(u.app_role || 'User');
+        var safeShift = escapeHtml(u.default_shift || 'General');
+        var safeMode = escapeHtml(u.work_mode || 'Office');
+        var safeDesig = escapeHtml(u.job_designation || 'Associate');
+        var safePM = escapeHtml(u.project_manager || 'Unassigned');
+        var safeRM = escapeHtml(u.reporting_manager || 'Unassigned');
+        var safeClient = escapeHtml(u.default_client || 'Unassigned');
+        var safeProj = escapeHtml(u.default_project || 'Unassigned');
+
+        var statusHtml = u.is_active
+          ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>'
+          : '<span class="badge bg-secondary-subtle text-secondary border">Inactive</span>';
+
+        var toggleBtnHtml = u.is_active
+          ? `<button type="button" onclick="toggleAdminControlEmployeeActive('${safeIdJs}', true)" class="btn btn-outline-warning text-dark btn-sm py-0 px-2" title="Deactivate / Remove Login Access"><i class="fa-solid fa-user-slash"></i></button>`
+          : `<button type="button" onclick="toggleAdminControlEmployeeActive('${safeIdJs}', false)" class="btn btn-outline-success btn-sm py-0 px-2" title="Reactivate Account"><i class="fa-solid fa-user-check"></i></button>`;
+
+        var tr = document.createElement('tr');
+        if (!u.is_active) tr.className = 'table-light text-muted';
+        tr.innerHTML = `
+          <td class="fw-bold text-muted text-center">${idx + 1}</td>
+          <td>
+            <div class="fw-bold text-dark">${safeName}</div>
+            <div class="small text-muted">${safeId} • <span class="text-primary">${safeEmail}</span></div>
+            <div class="small text-muted" style="font-size:0.72rem;">${safeDesig} • ${safeMode}</div>
+          </td>
+          <td>
+            <div class="fw-semibold text-dark">${safeTeam}</div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${safeRole}</span>
+              <span class="badge bg-light text-secondary border">${safeShift}</span>
+            </div>
+          </td>
+          <td>
+            <div class="small"><span class="text-muted">PM:</span> <strong class="text-dark">${safePM}</strong></div>
+            <div class="small"><span class="text-muted">RM:</span> <span class="text-dark">${safeRM}</span></div>
+          </td>
+          <td onclick="openAdminControlEmployeeModal('${safeIdJs}', 'assignment')" style="cursor:pointer;" title="Click to change Default Client / Project">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <div>
+                <div class="fw-semibold text-dark">${safeClient}</div>
+                <small class="text-muted">${safeProj}</small>
+              </div>
+              <i class="fa-solid fa-pen-to-square text-primary opacity-75 small"></i>
+            </div>
+          </td>
+          <td class="text-center">${statusHtml}</td>
+          <td class="text-center">
+            <div class="d-inline-flex align-items-center gap-1">
+              <button type="button" onclick="openAdminControlEmployeeModal('${safeIdJs}')" class="btn btn-outline-primary btn-sm py-0 px-2" title="Edit Employee Details, Team, PM, Client/Project">
+                <i class="fa-solid fa-pen me-1"></i>Edit
+              </button>
+              ${toggleBtnHtml}
+              <button type="button" onclick="deleteAdminControlEmployeePermanently('${safeIdJs}')" class="btn btn-outline-danger btn-sm py-0 px-2" title="Permanently Delete Row from User_Master">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openAdminControlEmployeeModal(empId, focusSection) {
+      var modalElem = document.getElementById('adminControlEmployeeModal');
+      if (!modalElem) return;
+
+      var emp = null;
+      if (empId) {
+        for (var i = 0; i < (adminControlUsersCache || []).length; i++) {
+          if (String(adminControlUsersCache[i].emp_id || '').trim().toLowerCase() === String(empId).trim().toLowerCase()) {
+            emp = adminControlUsersCache[i];
+            break;
+          }
+        }
+      }
+
+      var isEdit = Boolean(emp);
+      document.getElementById('acModalMode').value = isEdit ? 'update' : 'create';
+      document.getElementById('acOriginalEmpId').value = isEdit ? String(emp.emp_id || '') : '';
+      document.getElementById('acModalTitle').innerHTML = isEdit
+        ? '<i class="fa-solid fa-user-pen me-2"></i>Edit Employee &amp; Defaults — ' + escapeHtml(emp.emp_name || emp.emp_id)
+        : '<i class="fa-solid fa-user-plus me-2"></i>Add New Employee';
+
+      document.getElementById('acEmpId').value = isEdit ? String(emp.emp_id || '') : '';
+      document.getElementById('acEmpName').value = isEdit ? String(emp.emp_name || '') : '';
+      var emailEl = document.getElementById('acEmail');
+      emailEl.value = isEdit ? String(emp.email || '') : '';
+      emailEl.required = !isEdit;
+
+      document.getElementById('acTeam').value = isEdit ? String(emp.team || 'Annotation') : 'Annotation';
+      document.getElementById('acProjectManager').value = isEdit ? String(emp.project_manager || '') : '';
+      document.getElementById('acReportingManager').value = isEdit ? String(emp.reporting_manager || '') : '';
+      document.getElementById('acAppRole').value = isEdit ? String(emp.app_role || 'User') : 'User';
+      document.getElementById('acDefaultShift').value = isEdit ? String(emp.default_shift || 'General') : 'General';
+      document.getElementById('acWorkMode').value = isEdit ? String(emp.work_mode || 'Office') : 'Office';
+      document.getElementById('acDesignation').value = isEdit ? String(emp.job_designation || 'Associates') : 'Associates';
+      document.getElementById('acIsActive').checked = isEdit ? Boolean(emp.is_active) : true;
+      document.getElementById('acSyncTodayAtt').checked = true;
+
+      var passEl = document.getElementById('acPassword');
+      var passHintEl = document.getElementById('acPasswordHint');
+      passEl.value = '';
+      if (isEdit) {
+        passEl.placeholder = 'Leave blank to keep existing password';
+        if (passHintEl) passHintEl.textContent = 'Optional: enter a new password only if you want to reset it.';
+      } else {
+        passEl.placeholder = 'Default: Hurix@123';
+        if (passHintEl) passHintEl.textContent = 'Initial password for manual login (leave blank for Hurix@123).';
+      }
+
+      // Populate Default Client dropdown cleanly from clientMasterData
+      var curClient = isEdit ? String(emp.default_client || '').trim() : '';
+      var curProj = isEdit ? String(emp.default_project || '').trim() : '';
+      var clientSel = document.getElementById('acDefaultClient');
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var clientSeen = {};
+      var clients = [];
+      master.forEach(function (item) {
+        var c = String(item.client_name || item.client || '').trim();
+        if (c && !clientSeen[c.toLowerCase()]) {
+          clientSeen[c.toLowerCase()] = true;
+          clients.push(c);
+        }
+      });
+      if (curClient && !clientSeen[curClient.toLowerCase()]) {
+        clientSeen[curClient.toLowerCase()] = true;
+        clients.push(curClient);
+      }
+      clients.sort(function (a, b) { return a.localeCompare(b); });
+
+      if (clients.length === 0) {
+        clientSel.innerHTML = '<option value="">-- No Clients Configured --</option>';
+      } else {
+        clientSel.innerHTML = clients.map(function (c) {
+          return '<option value="' + escapeHtmlAttr(c) + '">' + escapeHtml(c) + '</option>';
+        }).join('');
+        if (curClient) {
+          for (var ci = 0; ci < clientSel.options.length; ci++) {
+            if (clientSel.options[ci].value.toLowerCase() === curClient.toLowerCase()) {
+              clientSel.value = clientSel.options[ci].value;
+              break;
+            }
+          }
+        }
+      }
+
+      onAdminControlClientChange(curProj);
+      bootstrap.Modal.getOrCreateInstance(modalElem).show();
+
+      if (focusSection === 'assignment') {
+        setTimeout(function () {
+          var cl = document.getElementById('acDefaultClient');
+          if (cl) cl.focus();
+        }, 250);
+      }
+    }
+
+    function onAdminControlClientChange(preferredProject) {
+      var clientSel = document.getElementById('acDefaultClient');
+      var projSel = document.getElementById('acDefaultProject');
+      if (!projSel) return;
+
+      var selectedClient = clientSel ? String(clientSel.value || '').trim() : '';
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var projSeen = {};
+      var projects = [];
+      master.forEach(function (item) {
+        var c = String(item.client_name || item.client || '').trim();
+        var p = String(item.project_name || item.project || '').trim();
+        if (!p) return;
+        if (selectedClient && c.toLowerCase() !== selectedClient.toLowerCase()) return;
+        if (!projSeen[p.toLowerCase()]) {
+          projSeen[p.toLowerCase()] = true;
+          projects.push(p);
+        }
+      });
+
+      if (typeof preferredProject === 'string' && preferredProject.trim() && !projSeen[preferredProject.trim().toLowerCase()]) {
+        projSeen[preferredProject.trim().toLowerCase()] = true;
+        projects.push(preferredProject.trim());
+      }
+      projects.sort(function (a, b) { return a.localeCompare(b); });
+
+      if (projects.length === 0) {
+        projSel.innerHTML = '<option value="">-- No Projects For Client --</option>';
+      } else {
+        projSel.innerHTML = projects.map(function (p) {
+          return '<option value="' + escapeHtmlAttr(p) + '">' + escapeHtml(p) + '</option>';
+        }).join('');
+        if (typeof preferredProject === 'string' && preferredProject.trim()) {
+          for (var pi = 0; pi < projSel.options.length; pi++) {
+            if (projSel.options[pi].value.toLowerCase() === preferredProject.trim().toLowerCase()) {
+              projSel.value = projSel.options[pi].value;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    function onAdminControlProjectChange() {
+      var clientSel = document.getElementById('acDefaultClient');
+      var projSel = document.getElementById('acDefaultProject');
+      if (!clientSel || !projSel) return;
+      var selectedProj = String(projSel.value || '').trim();
+      var selectedClient = String(clientSel.value || '').trim();
+      if (!selectedProj) return;
+
+      var master = Array.isArray(clientMasterData) ? clientMasterData : [];
+      var pairExists = master.some(function (item) {
+        return String(item.client_name || item.client || '').trim().toLowerCase() === selectedClient.toLowerCase() &&
+          String(item.project_name || item.project || '').trim().toLowerCase() === selectedProj.toLowerCase();
+      });
+      if (pairExists) return;
+
+      var matchingClients = [];
+      master.forEach(function (item) {
+        if (String(item.project_name || item.project || '').trim().toLowerCase() === selectedProj.toLowerCase()) {
+          var c = String(item.client_name || item.client || '').trim();
+          if (c && matchingClients.indexOf(c) === -1) matchingClients.push(c);
+        }
+      });
+      if (matchingClients.length === 1) clientSel.value = matchingClients[0];
+    }
+
+    function handleAdminControlEmployeeSubmit(e) {
+      e.preventDefault();
+      var btn = document.getElementById('acSubmitBtn');
+      if (btn && btn.disabled) return;
+
+      var mode = document.getElementById('acModalMode').value || 'create';
+      var payload = {
+        mode: mode,
+        original_emp_id: document.getElementById('acOriginalEmpId').value || '',
+        emp_id: String(document.getElementById('acEmpId').value || '').trim(),
+        emp_name: String(document.getElementById('acEmpName').value || '').trim(),
+        email: String(document.getElementById('acEmail').value || '').trim(),
+        team: String(document.getElementById('acTeam').value || '').trim(),
+        project_manager: String(document.getElementById('acProjectManager').value || '').trim(),
+        reporting_manager: String(document.getElementById('acReportingManager').value || '').trim(),
+        default_client: document.getElementById('acDefaultClient').value,
+        default_project: document.getElementById('acDefaultProject').value,
+        app_role: document.getElementById('acAppRole').value,
+        default_shift: document.getElementById('acDefaultShift').value,
+        work_mode: document.getElementById('acWorkMode').value,
+        job_designation: String(document.getElementById('acDesignation').value || '').trim(),
+        password: String(document.getElementById('acPassword').value || '').trim(),
+        is_active: Boolean(document.getElementById('acIsActive').checked),
+        sync_today_attendance: Boolean(document.getElementById('acSyncTodayAtt').checked),
+        caller_emp_id: currentUser ? (currentUser.emp_id || '') : '',
+        caller_email: currentUser ? (currentUser.email || '') : ''
+      };
+
+      if (!payload.emp_id || !payload.emp_name) {
+        alert('Employee ID and Full Name are required.');
+        return;
+      }
+
+      var origBtnHtml = btn ? btn.innerHTML : '<i class="fa-solid fa-floppy-disk me-1"></i>Save Employee';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Saving...';
+      }
+
+      var closeModal = function () {
+        var m = document.getElementById('adminControlEmployeeModal');
+        if (m) {
+          var inst = bootstrap.Modal.getInstance(m);
+          if (inst) inst.hide();
+        }
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = origBtnHtml;
+            }
+            if (res && res.success) {
+              closeModal();
+              if (currentUser && String(currentUser.emp_id || '').trim().toLowerCase() === payload.emp_id.toLowerCase()) {
+                currentUser.default_client = payload.default_client;
+                currentUser.default_project = payload.default_project;
+                currentUser.default_shift = payload.default_shift;
+                currentUser.team = payload.team;
+                currentUser.emp_name = payload.emp_name;
+                safeSetStorage('hurix_user', JSON.stringify(currentUser));
+                populateClientDropdowns();
+              }
+              alert(res.message || 'Employee saved successfully.');
+              loadAdminControlData(true);
+            } else {
+              alert('Could not save employee: ' + (res && res.message ? res.message : 'Unknown error.'));
+            }
+          })
+          .withFailureHandler(function (err) {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = origBtnHtml;
+            }
+            alert('Error saving employee: ' + (err && err.message ? err.message : err));
+          })
+          .saveAdminControlEmployee(payload);
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origBtnHtml;
+        }
+        if (mode === 'create') {
+          adminControlUsersCache.push(Object.assign({}, payload));
+        } else {
+          adminControlUsersCache = adminControlUsersCache.map(function (u) {
+            return (String(u.emp_id || '').toLowerCase() === String(payload.original_emp_id || payload.emp_id).toLowerCase()) ? Object.assign({}, u, payload) : u;
+          });
+        }
+        closeModal();
+        populateAdminControlFiltersAndDatalists();
+        renderAdminControlTable();
+      }
+    }
+
+    function toggleAdminControlEmployeeActive(empId, currentlyActive) {
+      var action = currentlyActive ? 'deactivate' : 'reactivate';
+      var promptMsg = currentlyActive
+        ? 'Deactivate / remove login access for ' + empId + '? Historical attendance and work logs will be preserved.'
+        : 'Reactivate ' + empId + ' and restore portal login access?';
+      if (!confirm(promptMsg)) return;
+
+      var payload = {
+        emp_id: empId,
+        action: action,
+        caller_emp_id: currentUser ? (currentUser.emp_id || '') : '',
+        caller_email: currentUser ? (currentUser.email || '') : ''
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.success) {
+              alert(res.message || 'Status updated.');
+              loadAdminControlData(true);
+            } else {
+              alert('Action failed: ' + (res && res.message ? res.message : 'Unknown error.'));
+            }
+          })
+          .withFailureHandler(function (err) {
+            alert('Server error: ' + (err && err.message ? err.message : err));
+          })
+          .removeAdminControlEmployee(payload);
+      } else {
+        adminControlUsersCache = adminControlUsersCache.map(function (u) {
+          if (String(u.emp_id || '').toLowerCase() === String(empId || '').toLowerCase()) u.is_active = !currentlyActive;
+          return u;
+        });
+        renderAdminControlTable();
+      }
+    }
+
+    function deleteAdminControlEmployeePermanently(empId) {
+      if (!confirm('PERMANENTLY DELETE employee row "' + empId + '" from User_Master?\n\nTip: Use Deactivate instead if you want to keep them in historical reports.')) return;
+
+      var payload = {
+        emp_id: empId,
+        action: 'delete',
+        caller_emp_id: currentUser ? (currentUser.emp_id || '') : '',
+        caller_email: currentUser ? (currentUser.email || '') : ''
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.success) {
+              alert(res.message || 'Employee permanently removed.');
+              loadAdminControlData(true);
+            } else {
+              alert('Delete failed: ' + (res && res.message ? res.message : 'Unknown error.'));
+            }
+          })
+          .withFailureHandler(function (err) {
+            alert('Server error deleting employee: ' + (err && err.message ? err.message : err));
+          })
+          .removeAdminControlEmployee(payload);
+      } else {
+        adminControlUsersCache = adminControlUsersCache.filter(function (u) {
+          return String(u.emp_id || '').toLowerCase() !== String(empId || '').toLowerCase();
+        });
+        populateAdminControlFiltersAndDatalists();
+        renderAdminControlTable();
       }
     }
 

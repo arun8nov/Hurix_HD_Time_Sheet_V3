@@ -1,6 +1,27 @@
 <!-- CONSOLIDATED OPERATIONS & WORK LOGS DASHBOARD (AdminView) -->
 <div id="adminViewWrapper">
 
+  <!-- ADMIN SECTION TAB NAVIGATION -->
+  <div class="card card-hurix p-2 mb-3 shadow-sm">
+    <ul class="nav nav-pills gap-2 flex-wrap" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button type="button" id="adminTabAnalyticsBtn" onclick="switchView('ADMIN')"
+          class="nav-link active fw-bold px-3 py-2">
+          <i class="fa-solid fa-chart-line me-2"></i>Operations &amp; Work Logs
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button type="button" id="adminTabControlBtn" onclick="switchView('ADMIN_CONTROL')"
+          class="nav-link fw-bold px-3 py-2 text-dark">
+          <i class="fa-solid fa-user-gear me-2"></i>Admin Control (Employees, Managers &amp; Defaults)
+        </button>
+      </li>
+    </ul>
+  </div>
+
+  <!-- TAB 1: ANALYTICS & WORK LOGS SECTION -->
+  <div id="adminAnalyticsSection">
+
   <!-- TOP MANAGEMENT CONSOLE HEADER -->
   <div class="card card-hurix p-3 mb-3 shadow-sm">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -142,7 +163,8 @@
 
     <!-- Card 1: Total Staff Capacity -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0082c8 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ALL" onclick="toggleKpiDrilldown('ALL')" title="Click to show all resources in Resource Details table"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0082c8 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Total
@@ -159,7 +181,8 @@
 
     <!-- Card 2: Active / Clocked In -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #10b981 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ACTIVE_IN" onclick="toggleKpiDrilldown('ACTIVE_IN')" title="Click to drill down to Active / Clocked-In resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #10b981 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Active
@@ -174,9 +197,28 @@
           class="fa-solid fa-business-time me-1"></i>Active in Period</div>
     </div>
 
-    <!-- Card 3: Staff On Leave & Leave Hours -->
+    <!-- Card 3: Not Clocked In -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #ef4444 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="NOT_CLOCKED_IN" onclick="toggleKpiDrilldown('NOT_CLOCKED_IN')" title="Click to drill down to Not Clocked-In resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f97316 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="kpi-label text-truncate"
+          style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Not
+          Clocked In</span>
+        <i class="fa-solid fa-user-clock" style="font-size:0.75rem; color:#ea580c;"></i>
+      </div>
+      <div id="adminNotClockedInVal" class="kpi-value"
+        style="font-size: 1.15rem !important; font-weight: 800 !important; line-height: 1.2 !important; margin: 3px 0 !important; color:#ea580c !important; white-space: nowrap !important;">
+        0</div>
+      <div class="kpi-sub text-truncate"
+        style="font-size: 0.64rem !important; color: #64748b !important; white-space: nowrap !important;"><i
+          class="fa-solid fa-hourglass-half me-1"></i>Pending Clock-In</div>
+    </div>
+
+    <!-- Card 4: Staff On Leave & Leave Hours -->
+    <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
+      data-kpi-card="ON_LEAVE" onclick="toggleKpiDrilldown('ON_LEAVE')" title="Click to drill down to Staff On Leave"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #ef4444 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Staff
@@ -195,9 +237,10 @@
         Total</div>
     </div>
 
-    <!-- Card 4: Net Shift Working Hours (1h break deducted) -->
+    <!-- Card 5: Net Shift Working Hours (1h break deducted) -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0284c7 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="SHIFT_HOURS" onclick="toggleKpiDrilldown('SHIFT_HOURS')" title="Click to drill down to resources with logged shift hours"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #0284c7 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Net
@@ -212,9 +255,10 @@
           class="fa-solid fa-mug-hot me-1"></i>-1h Break / Day</div>
     </div>
 
-    <!-- Card 5: Total Available Production Hours (Avg HC x Shift Hrs) -->
+    <!-- Card 6: Total Available Production Hours (Avg HC x Shift Hrs) -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #3b82f6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="AVAIL_PROD" onclick="toggleKpiDrilldown('AVAIL_PROD')" title="Click to drill down to Production-capacity resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #3b82f6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Avail
@@ -229,9 +273,10 @@
           class="fa-solid fa-people-group me-1"></i>Avg HC &times; Shift</div>
     </div>
 
-    <!-- Card 6: Active Production Hours -->
+    <!-- Card 7: Active Production Hours -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #059669 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="ACTIVE_PROD" onclick="toggleKpiDrilldown('ACTIVE_PROD')" title="Click to drill down to resources with Production hours"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #059669 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Active
@@ -246,9 +291,10 @@
           class="fa-solid fa-arrow-trend-up me-1"></i>Production Output</div>
     </div>
 
-    <!-- Card 7: Production Utilization % -->
+    <!-- Card 8: Production Utilization % -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #8b5cf6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="PROD_UTIL" onclick="toggleKpiDrilldown('PROD_UTIL')" title="Click to drill down to Production utilization resources"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #8b5cf6 !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Prod
@@ -263,9 +309,10 @@
           class="fa-solid fa-chart-line me-1"></i>Prod / Available</div>
     </div>
 
-    <!-- Card 8: Meeting & Downtime Time -->
+    <!-- Card 9: Meeting & Downtime Time -->
     <div class="kpi-card-compact d-flex flex-column justify-content-between p-2 flex-grow-1"
-      style="flex: 1 1 0% !important; min-width: 110px !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f59e0b !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
+      data-kpi-card="NON_PROD" onclick="toggleKpiDrilldown('NON_PROD')" title="Click to drill down to resources with Non-Productive hours (Meetings / Training / Idle / Downtime)"
+      style="flex: 1 1 0% !important; min-width: 100px !important; cursor: pointer !important; background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-left: 3.5px solid #f59e0b !important; border-radius: 10px !important; padding: 7px 9px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <span class="kpi-label text-truncate"
           style="font-size: 0.68rem !important; font-weight: 700 !important; text-transform: uppercase !important; color: #64748b !important; letter-spacing: 0.3px !important; white-space: nowrap !important;">Non-Prod
@@ -338,105 +385,93 @@
     </div>
   </div>
 
-  <!-- USEFUL TOTALS & WORK LOG BREAKDOWNS SECTION -->
-  <div class="row g-4 mb-4">
-    <!-- LEFT: TIME BY ACTIVITY BREAKDOWN -->
-    <div class="col-lg-6">
-      <div class="card card-hurix p-4 h-100 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
-          <h6 class="fw-bold text-primary mb-0">
-            <i class="fa-solid fa-chart-bar me-2"></i>Time Breakdown by Activity
-          </h6>
-          <span class="badge bg-light text-muted border small">All 6 Work Categories</span>
-        </div>
-
-        <div id="activityBreakdownContainer" class="d-flex flex-column gap-3">
-          <!-- Will be rendered dynamically via renderAdminDashboard() -->
-          <div class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Loading activity
-            breakdown...</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- RIGHT: TIME BY CLIENT & PROJECT BREAKDOWN -->
-    <div class="col-lg-6">
-      <div class="card card-hurix p-4 h-100 shadow-sm">
-        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
-          <h6 class="fw-bold text-primary mb-0">
-            <i class="fa-solid fa-briefcase me-2"></i>Time Breakdown by Client & Project
-          </h6>
-          <ul class="nav nav-pills nav-pills-sm" id="breakdownPills" role="tablist">
-            <li class="nav-item" role="presentation">
-              <button class="nav-link active py-1 px-2.5 small fw-bold" id="pills-clients-tab" data-bs-toggle="pill"
-                data-bs-target="#pills-clients" type="button" role="tab">Clients</button>
-            </li>
-            <li class="nav-item" role="presentation">
-              <button class="nav-link py-1 px-2.5 small fw-bold" id="pills-projects-tab" data-bs-toggle="pill"
-                data-bs-target="#pills-projects" type="button" role="tab">Projects</button>
-            </li>
-          </ul>
-        </div>
-
-        <div class="tab-content" id="breakdownTabContent">
-          <!-- Clients Tab -->
-          <div class="tab-pane fade show active" id="pills-clients" role="tabpanel">
-            <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-              <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-                <thead class="table-light sticky-top">
-                  <tr>
-                    <th>Client</th>
-                    <th class="text-end">Logged Hours</th>
-                    <th class="text-end" style="width: 100px;">Share</th>
-                  </tr>
-                </thead>
-                <tbody id="clientBreakdownTableBody">
-                  <tr>
-                    <td colspan="3" class="text-center text-muted py-3">No client logs recorded in this period.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Projects Tab -->
-          <div class="tab-pane fade" id="pills-projects" role="tabpanel">
-            <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-              <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-                <thead class="table-light sticky-top">
-                  <tr>
-                    <th>Project</th>
-                    <th>Client</th>
-                    <th class="text-end">Logged Hours</th>
-                    <th class="text-end" style="width: 90px;">Share</th>
-                  </tr>
-                </thead>
-                <tbody id="projectBreakdownTableBody">
-                  <tr>
-                    <td colspan="4" class="text-center text-muted py-3">No project logs recorded in this period.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- CONSOLIDATED ASSOCIATE WORK LOGS & ATTENDANCE ROSTER -->
-  <div class="card card-hurix p-4 mb-4 shadow-sm">
+  <div class="card card-hurix p-4 mb-4 shadow-sm" id="resourceDetailsRosterCard">
     <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-      <div>
-        <h6 class="fw-bold text-primary mb-1">
-          <i class="fa-solid fa-users me-2"></i>Associate Work Logs & Performance Roster
-        </h6>
-        <span class="text-muted small">Summary of shift attendance and logged activities for the selected period</span>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <div>
+          <h6 class="fw-bold text-primary mb-1">
+            <i class="fa-solid fa-users me-2"></i>Resource Details &amp; Performance Roster
+          </h6>
+          <span class="text-muted small">Dynamic filter &amp; drill-down view of shift attendance and logged activities</span>
+        </div>
+        <span id="rosterResourceCountBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 fw-bold">
+          Showing 0 of 0 Resources
+        </span>
+        <span id="rosterKpiActiveBadge" class="badge bg-warning-subtle text-dark border border-warning px-2.5 py-1.5 fw-bold d-none" style="cursor:pointer;" onclick="clearKpiDrilldown()" title="Click to clear KPI drill-down filter">
+          <i class="fa-solid fa-bullseye text-warning me-1"></i><span id="rosterKpiActiveLabel">KPI Filter</span> <i class="fa-solid fa-xmark ms-1"></i>
+        </span>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <button type="button" id="rosterClearFiltersBtn" onclick="clearRosterDynamicFilters()" class="btn btn-outline-secondary btn-sm fw-semibold">
+          <i class="fa-solid fa-filter-circle-xmark me-1"></i>Clear Filters
+        </button>
         <button type="button" onclick="openAdminAssignmentModal()" class="btn btn-outline-primary btn-sm fw-semibold">
           <i class="fa-solid fa-briefcase me-1"></i>Change Client / Project
         </button>
         <span class="badge bg-light text-secondary border small">1h daily break auto-deducted for each worked day</span>
+      </div>
+    </div>
+
+    <!-- DYNAMIC RESOURCE DETAILS FILTER TOOLBAR (Independent of KPI & Summary Calculations) -->
+    <div class="p-2.5 rounded-3 border bg-light mb-3" style="padding: 10px 12px;">
+      <div class="row g-2 align-items-end">
+        <div class="col-xl-3 col-lg-4 col-md-6">
+          <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>Search Resource</label>
+          <input type="text" id="rosterSearchInput" class="form-control form-control-sm"
+            placeholder="Name, Employee ID, or Email..." oninput="onRosterSearchInput()">
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 135px;">
+          <label class="form-label small fw-bold mb-1">Clock-In Status</label>
+          <select id="rosterFilterClockIn" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Clock-In</option>
+            <option value="CLOCKED_IN">Clocked-In</option>
+            <option value="NOT_CLOCKED_IN">Not Clocked-In</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 140px;">
+          <label class="form-label small fw-bold mb-1">Clock-Out Status</label>
+          <select id="rosterFilterClockOut" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Clock-Out</option>
+            <option value="CLOCKED_OUT">Clocked-Out</option>
+            <option value="NOT_CLOCKED_OUT">Not Clocked-Out</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 130px;">
+          <label class="form-label small fw-bold mb-1">Team</label>
+          <select id="rosterFilterTeam" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Teams</option>
+          </select>
+        </div>
+        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 125px;">
+          <label class="form-label small fw-bold mb-1">Role</label>
+          <select id="rosterFilterRole" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Roles</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+          <label class="form-label small fw-bold mb-1">Attendance Status</label>
+          <select id="rosterFilterAttendance" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Statuses</option>
+            <option value="PRESENT">Present</option>
+            <option value="NOT_CLOCKED_IN">Not Clocked In</option>
+            <option value="ABSENT">Absent</option>
+            <option value="LEAVE">On Leave (All Leave)</option>
+            <option value="PL">PL (Planned Leave)</option>
+            <option value="UL">UL (Unplanned Leave)</option>
+            <option value="HL">HL (Half Day Leave)</option>
+            <option value="PERMISSION">Permission / OD</option>
+            <option value="WO">Week Off (WO)</option>
+            <option value="HOLIDAY">Holiday</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-6 col-6">
+          <label class="form-label small fw-bold mb-1 d-flex justify-content-between align-items-center">
+            <span>Date Filter</span>
+            <span id="rosterDateLoadingBadge" class="text-primary d-none" style="font-size:0.7rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading</span>
+          </label>
+          <input type="date" id="rosterFilterDate" class="form-control form-control-sm" onchange="onRosterDateFilterChange()" title="Filter table records for a specific date without refreshing KPI cards">
+        </div>
       </div>
     </div>
 
@@ -464,6 +499,112 @@
         </tbody>
         <tfoot id="adminStaffTableFoot" class="table-light fw-bold"></tfoot>
       </table>
+    </div>
+  </div>
+
+  </div> <!-- end #adminAnalyticsSection -->
+
+  <!-- TAB 2: ADMIN CONTROL (EMPLOYEES, TEAMS, PROJECT MANAGERS & DEFAULTS) -->
+  <div id="adminControlSection" style="display:none;">
+    <div class="card card-hurix p-3 mb-3 shadow-sm">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <h5 class="fw-bold text-primary mb-1">
+            <i class="fa-solid fa-user-gear me-2"></i>Admin Control — Associate &amp; Project Manager Master
+          </h5>
+          <span class="text-muted small">Add or remove employees, assign teams, project &amp; reporting managers, and update default Client &amp; Project</span>
+        </div>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <button type="button" onclick="openAdminControlEmployeeModal()" class="btn btn-hurix btn-sm fw-bold">
+            <i class="fa-solid fa-user-plus me-1"></i>Add Employee
+          </button>
+          <button type="button" onclick="loadAdminControlData(true)" class="btn btn-outline-primary btn-sm fw-semibold">
+            <i id="acSyncIcon" class="fa-solid fa-rotate me-1"></i>Refresh Directory
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Counters -->
+      <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+          <i class="fa-solid fa-user-check me-1"></i>Active Employees: <strong id="acTotalActiveCount">0</strong>
+        </span>
+        <span class="badge bg-secondary-subtle text-secondary border px-3 py-2">
+          <i class="fa-solid fa-user-slash me-1"></i>Inactive / Removed: <strong id="acTotalInactiveCount">0</strong>
+        </span>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+          <i class="fa-solid fa-people-group me-1"></i>Teams: <strong id="acTotalTeamsCount">0</strong>
+        </span>
+        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2">
+          <i class="fa-solid fa-user-tie me-1"></i>Project Managers: <strong id="acTotalPMCount">0</strong>
+        </span>
+      </div>
+    </div>
+
+    <!-- Directory Filter Bar -->
+    <div class="card card-hurix p-3 mb-3 shadow-sm">
+      <div class="row g-2 align-items-end">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label small fw-bold mb-1">Search Directory</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted small"></i></span>
+            <input type="text" id="acSearchInput" class="form-control"
+              placeholder="Name, Emp ID, email, team, manager..." oninput="renderAdminControlTable()">
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label small fw-bold mb-1">Account Status</label>
+          <select id="acFilterStatus" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Accounts</option>
+            <option value="ACTIVE" selected>Active Only</option>
+            <option value="INACTIVE">Inactive / Removed</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Team</label>
+          <select id="acFilterTeam" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Teams</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Project Manager</label>
+          <select id="acFilterPM" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All PMs</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label small fw-bold mb-1">Default Client</label>
+          <select id="acFilterClient" class="form-select form-select-sm" onchange="renderAdminControlTable()">
+            <option value="ALL">All Clients</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- User Master Directory Table -->
+    <div class="card card-hurix p-4 mb-4 shadow-sm">
+      <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+        <table class="table table-hurix table-hover align-middle mb-0" style="font-size: 0.85rem;">
+          <thead class="table-light sticky-top">
+            <tr>
+              <th style="width: 35px;">#</th>
+              <th style="min-width: 190px;">Employee</th>
+              <th style="min-width: 130px;">Team / Role / Shift</th>
+              <th style="min-width: 175px;">Project &amp; Reporting Manager</th>
+              <th style="min-width: 170px;">Default Client &amp; Project</th>
+              <th style="width: 100px;" class="text-center">Status</th>
+              <th style="min-width: 210px;" class="text-center">Admin Control Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminControlTableBody">
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">
+                <i class="fa-solid fa-spinner fa-spin me-2"></i>Loading User Master directory...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -636,6 +777,150 @@
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" id="adminAssignSubmitBtn" class="btn btn-hurix px-4">
             <i class="fa-solid fa-floppy-disk me-1"></i>Save Assignment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN CONTROL: ADD / EDIT EMPLOYEE MODAL -->
+<div class="modal fade" id="adminControlEmployeeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content modal-content-hurix p-3">
+      <div class="modal-header border-0 pb-1">
+        <h5 class="modal-title fw-bold text-primary" id="acModalTitle">
+          <i class="fa-solid fa-user-plus me-2"></i>Add New Employee
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form onsubmit="handleAdminControlEmployeeSubmit(event)">
+        <input type="hidden" id="acModalMode" value="create">
+        <input type="hidden" id="acOriginalEmpId" value="">
+        <div class="modal-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Employee ID <span class="text-danger">*</span></label>
+              <input type="text" id="acEmpId" class="form-control fw-semibold" placeholder="e.g. CC1830" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" id="acEmpName" class="form-control fw-semibold" placeholder="Associate full name" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Work Email <span class="text-danger">*</span></label>
+              <input type="email" id="acEmail" class="form-control" placeholder="name@hurix.ai" required>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Team <span class="text-danger">*</span></label>
+              <input type="text" id="acTeam" list="acTeamList" class="form-control" placeholder="e.g. Annotation" required>
+              <datalist id="acTeamList">
+                <option value="Annotation"></option>
+                <option value="Quality"></option>
+                <option value="Engineering"></option>
+                <option value="Operations"></option>
+                <option value="Management"></option>
+              </datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Project Manager</label>
+              <input type="text" id="acProjectManager" list="acPMList" class="form-control" placeholder="e.g. Dinesh Kumar Rajagopal">
+              <datalist id="acPMList"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Reporting Manager</label>
+              <input type="text" id="acReportingManager" list="acRMList" class="form-control" placeholder="e.g. Arunprakash B">
+              <datalist id="acRMList"></datalist>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3 p-2.5 rounded-3 border bg-light" style="padding: 10px 8px;">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-primary">Default Client <span class="text-danger">*</span></label>
+              <select id="acDefaultClient" class="form-select fw-semibold" onchange="onAdminControlClientChange()" required>
+                <option value="">-- Select Default Client --</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-primary">Default Project <span class="text-danger">*</span></label>
+              <select id="acDefaultProject" class="form-select fw-semibold" onchange="onAdminControlProjectChange()" required>
+                <option value="">-- Select Default Project --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Portal Role</label>
+              <select id="acAppRole" class="form-select">
+                <option value="User">User</option>
+                <option value="Admin">Admin</option>
+                <option value="Manager">Manager</option>
+                <option value="Executive">Executive</option>
+                <option value="Management Admin">Management Admin</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Default Shift</label>
+              <select id="acDefaultShift" class="form-select">
+                <option value="General">General (8h)</option>
+                <option value="1st">1st Shift (7h)</option>
+                <option value="Afternoon">Afternoon (7h)</option>
+                <option value="2nd">2nd Shift (7h)</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Work Mode</label>
+              <select id="acWorkMode" class="form-select">
+                <option value="Office">Office</option>
+                <option value="WFH">WFH</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Designation</label>
+              <input type="text" id="acDesignation" list="acDesigList" class="form-control" placeholder="e.g. Associates, TL, PM">
+              <datalist id="acDesigList">
+                <option value="Associates"></option>
+                <option value="TL"></option>
+                <option value="Lead"></option>
+                <option value="Manager"></option>
+                <option value="QA"></option>
+                <option value="Support"></option>
+                <option value="SME"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Portal Password</label>
+              <input type="text" id="acPassword" class="form-control" placeholder="Default: Hurix@123">
+              <div id="acPasswordHint" class="form-text" style="font-size: 0.72rem;">
+                Initial password for manual login (leave blank for Hurix@123).
+              </div>
+            </div>
+            <div class="col-md-6 pt-md-3">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="acIsActive" checked>
+                <label class="form-check-label small fw-bold" for="acIsActive">Account Active (Can Login)</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="acSyncTodayAtt" checked>
+                <label class="form-check-label small" for="acSyncTodayAtt">
+                  Sync today's existing Attendance record with new Default Client/Project &amp; Shift
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="acSubmitBtn" class="btn btn-hurix px-4">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save Employee
           </button>
         </div>
       </form>
