@@ -33,7 +33,10 @@
           <i class="fa-solid fa-shield-halved me-1"></i>Management Console
         </span>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <button type="button" id="runDailyMonitorSyncBtn" onclick="triggerManualDailyMonitorSync()" class="btn btn-outline-info btn-sm fw-semibold" title="Sync active Employee Master, initialize missing daily monitoring records, and calculate pending leave hours">
+          <i class="fa-solid fa-arrows-rotate me-1"></i>Sync Daily Master
+        </button>
         <button onclick="openManagerManualAttendanceModal()" class="btn btn-outline-primary btn-sm fw-semibold">
           <i class="fa-solid fa-user-pen me-1"></i>Record Attendance / Shift / Leave
         </button>
@@ -413,15 +416,60 @@
       </div>
     </div>
 
+    <!-- CLOCK-IN & TIMESHEET MONITORING FILTERED REPORT BAR -->
+    <div class="row g-2 mb-3">
+      <div class="col-lg-6">
+        <div class="p-2 rounded-3 border bg-white h-100 d-flex flex-column justify-content-between" style="padding: 8px 12px;">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="small fw-bold text-dark"><i class="fa-solid fa-stopwatch text-primary me-1"></i>Clock-In Monitoring Reports</span>
+            <span class="text-muted" style="font-size:0.7rem;">Click to filter table</span>
+          </div>
+          <div class="d-flex flex-wrap gap-1.5" style="gap:6px;">
+            <button type="button" data-mon-pill="ACTIVE_IN" onclick="toggleKpiDrilldown('ACTIVE_IN')" class="btn btn-sm btn-outline-success py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Clocked In: <span id="monClockedInCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="NOT_CLOCKED_IN" onclick="toggleKpiDrilldown('NOT_CLOCKED_IN')" class="btn btn-sm btn-outline-danger py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Not Clocked In: <span id="monNotClockedInCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="CLOCKED_IN_OPEN" onclick="toggleKpiDrilldown('CLOCKED_IN_OPEN')" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              In &ndash; Not Out: <span id="monClockedInOpenCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="COMPLETED" onclick="toggleKpiDrilldown('COMPLETED')" class="btn btn-sm btn-outline-primary py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Completed: <span id="monCompletedCount" class="fw-bold">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="p-2 rounded-3 border bg-white h-100 d-flex flex-column justify-content-between" style="padding: 8px 12px;">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="small fw-bold text-dark"><i class="fa-solid fa-clipboard-check text-primary me-1"></i>Timesheet Monitoring</span>
+            <span class="text-muted" style="font-size:0.7rem;">Click to filter table</span>
+          </div>
+          <div class="d-flex flex-wrap gap-1.5" style="gap:6px;">
+            <button type="button" data-mon-pill="TS_SUBMITTED" onclick="toggleKpiDrilldown('TS_SUBMITTED')" class="btn btn-sm btn-outline-success py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Timesheet Submitted: <span id="monTsSubmittedCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="TS_NOT_SUBMITTED" onclick="toggleKpiDrilldown('TS_NOT_SUBMITTED')" class="btn btn-sm btn-outline-danger py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Timesheet Not Submitted: <span id="monTsNotSubmittedCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="TS_INCOMPLETE" onclick="toggleKpiDrilldown('TS_INCOMPLETE')" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Incomplete Timesheets: <span id="monTsIncompleteCount" class="fw-bold">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- DYNAMIC RESOURCE DETAILS FILTER TOOLBAR (Independent of KPI & Summary Calculations) -->
     <div class="p-2.5 rounded-3 border bg-light mb-3" style="padding: 10px 12px;">
       <div class="row g-2 align-items-end">
-        <div class="col-xl-3 col-lg-4 col-md-6">
+        <div class="col-xl-2 col-lg-3 col-md-6">
           <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>Search Resource</label>
           <input type="text" id="rosterSearchInput" class="form-control form-control-sm"
-            placeholder="Name, Employee ID, or Email..." oninput="onRosterSearchInput()">
+            placeholder="Name, ID, or Email..." oninput="onRosterSearchInput()">
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 135px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 120px;">
           <label class="form-label small fw-bold mb-1">Clock-In Status</label>
           <select id="rosterFilterClockIn" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Clock-In</option>
@@ -429,7 +477,7 @@
             <option value="NOT_CLOCKED_IN">Not Clocked-In</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 140px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 125px;">
           <label class="form-label small fw-bold mb-1">Clock-Out Status</label>
           <select id="rosterFilterClockOut" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Clock-Out</option>
@@ -437,13 +485,13 @@
             <option value="NOT_CLOCKED_OUT">Not Clocked-Out</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 130px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 115px;">
           <label class="form-label small fw-bold mb-1">Team</label>
           <select id="rosterFilterTeam" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Teams</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 125px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 110px;">
           <label class="form-label small fw-bold mb-1">Role</label>
           <select id="rosterFilterRole" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Roles</option>
@@ -465,7 +513,17 @@
             <option value="HOLIDAY">Holiday</option>
           </select>
         </div>
-        <div class="col-xl-2 col-lg-3 col-md-6 col-6">
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+          <label class="form-label small fw-bold mb-1">Timesheet Status</label>
+          <select id="rosterFilterTimesheet" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Timesheets</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="NOT_SUBMITTED">Not Submitted</option>
+            <option value="INCOMPLETE">Incomplete</option>
+            <option value="EXEMPT_LEAVE_OFF">Leave / Off (Exempt)</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
           <label class="form-label small fw-bold mb-1 d-flex justify-content-between align-items-center">
             <span>Date Filter</span>
             <span id="rosterDateLoadingBadge" class="text-primary d-none" style="font-size:0.7rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading</span>

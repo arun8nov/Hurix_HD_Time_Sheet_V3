@@ -1991,7 +1991,10 @@ window.google.script.run = {
           <i class="fa-solid fa-shield-halved me-1"></i>Management Console
         </span>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <button type="button" id="runDailyMonitorSyncBtn" onclick="triggerManualDailyMonitorSync()" class="btn btn-outline-info btn-sm fw-semibold" title="Sync active Employee Master, initialize missing daily monitoring records, and calculate pending leave hours">
+          <i class="fa-solid fa-arrows-rotate me-1"></i>Sync Daily Master
+        </button>
         <button onclick="openManagerManualAttendanceModal()" class="btn btn-outline-primary btn-sm fw-semibold">
           <i class="fa-solid fa-user-pen me-1"></i>Record Attendance / Shift / Leave
         </button>
@@ -2371,15 +2374,60 @@ window.google.script.run = {
       </div>
     </div>
 
+    <!-- CLOCK-IN & TIMESHEET MONITORING FILTERED REPORT BAR -->
+    <div class="row g-2 mb-3">
+      <div class="col-lg-6">
+        <div class="p-2 rounded-3 border bg-white h-100 d-flex flex-column justify-content-between" style="padding: 8px 12px;">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="small fw-bold text-dark"><i class="fa-solid fa-stopwatch text-primary me-1"></i>Clock-In Monitoring Reports</span>
+            <span class="text-muted" style="font-size:0.7rem;">Click to filter table</span>
+          </div>
+          <div class="d-flex flex-wrap gap-1.5" style="gap:6px;">
+            <button type="button" data-mon-pill="ACTIVE_IN" onclick="toggleKpiDrilldown('ACTIVE_IN')" class="btn btn-sm btn-outline-success py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Clocked In: <span id="monClockedInCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="NOT_CLOCKED_IN" onclick="toggleKpiDrilldown('NOT_CLOCKED_IN')" class="btn btn-sm btn-outline-danger py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Not Clocked In: <span id="monNotClockedInCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="CLOCKED_IN_OPEN" onclick="toggleKpiDrilldown('CLOCKED_IN_OPEN')" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              In &ndash; Not Out: <span id="monClockedInOpenCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="COMPLETED" onclick="toggleKpiDrilldown('COMPLETED')" class="btn btn-sm btn-outline-primary py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Completed: <span id="monCompletedCount" class="fw-bold">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="p-2 rounded-3 border bg-white h-100 d-flex flex-column justify-content-between" style="padding: 8px 12px;">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="small fw-bold text-dark"><i class="fa-solid fa-clipboard-check text-primary me-1"></i>Timesheet Monitoring</span>
+            <span class="text-muted" style="font-size:0.7rem;">Click to filter table</span>
+          </div>
+          <div class="d-flex flex-wrap gap-1.5" style="gap:6px;">
+            <button type="button" data-mon-pill="TS_SUBMITTED" onclick="toggleKpiDrilldown('TS_SUBMITTED')" class="btn btn-sm btn-outline-success py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Timesheet Submitted: <span id="monTsSubmittedCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="TS_NOT_SUBMITTED" onclick="toggleKpiDrilldown('TS_NOT_SUBMITTED')" class="btn btn-sm btn-outline-danger py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Timesheet Not Submitted: <span id="monTsNotSubmittedCount" class="fw-bold">0</span>
+            </button>
+            <button type="button" data-mon-pill="TS_INCOMPLETE" onclick="toggleKpiDrilldown('TS_INCOMPLETE')" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2 fw-semibold" style="font-size:0.76rem;">
+              Incomplete Timesheets: <span id="monTsIncompleteCount" class="fw-bold">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- DYNAMIC RESOURCE DETAILS FILTER TOOLBAR (Independent of KPI & Summary Calculations) -->
     <div class="p-2.5 rounded-3 border bg-light mb-3" style="padding: 10px 12px;">
       <div class="row g-2 align-items-end">
-        <div class="col-xl-3 col-lg-4 col-md-6">
+        <div class="col-xl-2 col-lg-3 col-md-6">
           <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-magnifying-glass me-1 text-primary"></i>Search Resource</label>
           <input type="text" id="rosterSearchInput" class="form-control form-control-sm"
-            placeholder="Name, Employee ID, or Email..." oninput="onRosterSearchInput()">
+            placeholder="Name, ID, or Email..." oninput="onRosterSearchInput()">
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 135px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 120px;">
           <label class="form-label small fw-bold mb-1">Clock-In Status</label>
           <select id="rosterFilterClockIn" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Clock-In</option>
@@ -2387,7 +2435,7 @@ window.google.script.run = {
             <option value="NOT_CLOCKED_IN">Not Clocked-In</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 140px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 125px;">
           <label class="form-label small fw-bold mb-1">Clock-Out Status</label>
           <select id="rosterFilterClockOut" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Clock-Out</option>
@@ -2395,13 +2443,13 @@ window.google.script.run = {
             <option value="NOT_CLOCKED_OUT">Not Clocked-Out</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 130px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 115px;">
           <label class="form-label small fw-bold mb-1">Team</label>
           <select id="rosterFilterTeam" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Teams</option>
           </select>
         </div>
-        <div class="col-xl-1 col-lg-2 col-md-4 col-6" style="min-width: 125px;">
+        <div class="col-xl-1 col-lg-2 col-md-3 col-6" style="min-width: 110px;">
           <label class="form-label small fw-bold mb-1">Role</label>
           <select id="rosterFilterRole" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
             <option value="ALL">All Roles</option>
@@ -2423,7 +2471,17 @@ window.google.script.run = {
             <option value="HOLIDAY">Holiday</option>
           </select>
         </div>
-        <div class="col-xl-2 col-lg-3 col-md-6 col-6">
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+          <label class="form-label small fw-bold mb-1">Timesheet Status</label>
+          <select id="rosterFilterTimesheet" class="form-select form-select-sm" onchange="applyRosterDynamicFilters()">
+            <option value="ALL">All Timesheets</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="NOT_SUBMITTED">Not Submitted</option>
+            <option value="INCOMPLETE">Incomplete</option>
+            <option value="EXEMPT_LEAVE_OFF">Leave / Off (Exempt)</option>
+          </select>
+        </div>
+        <div class="col-xl-2 col-lg-3 col-md-4 col-6">
           <label class="form-label small fw-bold mb-1 d-flex justify-content-between align-items-center">
             <span>Date Filter</span>
             <span id="rosterDateLoadingBadge" class="text-primary d-none" style="font-size:0.7rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading</span>
@@ -4463,12 +4521,11 @@ window.google.script.run = {
       }
 
       var now = new Date();
-      var startMs = now.getTime() - (hoursWorked * 60 * 60 * 1000);
-      var startTimeObj = new Date(startMs);
 
       var payload = {
         task_log_id: editingTaskLogId || '',
         log_id: activeShiftState ? activeShiftState.log_id : '',
+        date: getLocalTodayIso(now),
         emp_id: currentUser.emp_id,
         email: currentUser.email,
         active_client: client,
@@ -4476,9 +4533,6 @@ window.google.script.run = {
         activity_type: activityType,
         actual_worked_hours: hoursWorked,
         hours_worked: hoursWorked,
-        work_start_time: formatLocalDateTime(startTimeObj),
-        work_end_time: formatLocalDateTime(now),
-        task_status: 'COMPLETED',
         user_remarks: remarks
       };
 
@@ -5090,7 +5144,12 @@ window.google.script.run = {
           summary: {
             totalEmployees: 2,
             clockedInCount: 2,
+            clockedInOpenCount: 2,
+            completedShiftCount: 0,
             notClockedInCount: 0,
+            timesheetSubmittedCount: 2,
+            timesheetNotSubmittedCount: 0,
+            timesheetIncompleteCount: 0,
             leaveCount: 0,
             totalLeaveHours: 0.0,
             totalShiftHours: 16.0,
@@ -5225,19 +5284,66 @@ window.google.script.run = {
           ],
           employeeStatusList: (function () {
             var d = (typeof dateVal !== 'undefined' && dateVal) ? dateVal : getLocalTodayIso();
-            var rec1 = { date: d, shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', net_shift_hours: 8.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 8.0, tasks_count: 0, tasks: [], activity_breakdown: { 'Production': 6.0, 'Client Meeting': 1.0, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 0.5, 'Idle': 0, 'Down Time': 0 } };
-            var rec2 = { date: d, shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '06:00:00.000', shift_end_time: '', net_shift_hours: 7.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 7.5, tasks_count: 0, tasks: [], activity_breakdown: { 'Production': 5.5, 'Client Meeting': 0.5, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 1.0, 'Idle': 0, 'Down Time': 0 } };
+            var rec1 = { date: d, shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', clock_monitoring_status: 'CLOCKED_IN_OPEN', timesheet_status: 'SUBMITTED', timesheet_reason: '8.00h / 8.00h logged', applicable_working_hours: 8.0, required_timesheet_hours: 8.0, missing_hours: 0, shift_start_time: '09:00:00.000', shift_end_time: '', net_shift_hours: 8.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 8.0, tasks_count: 1, tasks: [{ active_client: 'iMerit', active_project: 'Pravah', activity_type: 'Production', actual_worked_hours: 8.0, task_status: 'COMPLETED', completion_pct: 100 }], activity_breakdown: { 'Production': 6.0, 'Client Meeting': 1.0, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 0.5, 'Idle': 0, 'Down Time': 0 } };
+            var rec2 = { date: d, shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', clock_monitoring_status: 'CLOCKED_IN_OPEN', timesheet_status: 'SUBMITTED', timesheet_reason: '7.50h / 7.00h logged', applicable_working_hours: 7.0, required_timesheet_hours: 7.0, missing_hours: 0, shift_start_time: '06:00:00.000', shift_end_time: '', net_shift_hours: 7.0, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 7.5, tasks_count: 1, tasks: [{ active_client: 'Hurix', active_project: 'HDS', activity_type: 'Production', actual_worked_hours: 7.5, task_status: 'COMPLETED', completion_pct: 100 }], activity_breakdown: { 'Production': 5.5, 'Client Meeting': 0.5, 'Internal Meeting': 0.5, 'Training (Material Go-Through)': 1.0, 'Idle': 0, 'Down Time': 0 } };
             var dr1 = {}; dr1[d] = rec1;
             var dr2 = {}; dr2[d] = rec2;
             return [
-              { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: 'arunprakash.b@hurix.com', app_role: 'Admin', team: 'Annotation', work_mode: 'Office', shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 8.0, total_task_hours: 8.0, primary_client: 'iMerit', primary_project: 'Pravah', activity_breakdown: rec1.activity_breakdown, tasks: [], daily_records: dr1 },
-              { emp_id: 'CC1770', emp_name: 'Logesh G', email: 'logesh.g@hurix.com', app_role: 'User', team: 'Annotation', work_mode: 'Office', shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '06:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 7.0, total_task_hours: 7.5, primary_client: 'Hurix', primary_project: 'HDS', activity_breakdown: rec2.activity_breakdown, tasks: [], daily_records: dr2 }
+              { emp_id: 'CC1778', emp_name: 'Arunprakash B', email: 'arunprakash.b@hurix.com', app_role: 'Admin', team: 'Annotation', work_mode: 'Office', shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', clock_monitoring_status: 'CLOCKED_IN_OPEN', timesheet_status: 'SUBMITTED', timesheet_reason: '8.00h / 8.00h logged', applicable_working_hours: 8.0, required_timesheet_hours: 8.0, missing_hours: 0, shift_start_time: '09:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 8.0, total_task_hours: 8.0, primary_client: 'iMerit', primary_project: 'Pravah', activity_breakdown: rec1.activity_breakdown, tasks: rec1.tasks, tasks_count: 1, daily_records: dr1 },
+              { emp_id: 'CC1770', emp_name: 'Logesh G', email: 'logesh.g@hurix.com', app_role: 'User', team: 'Annotation', work_mode: 'Office', shift_type: '1st', shift_status: 'OPEN', attendance_status: 'Present', clock_monitoring_status: 'CLOCKED_IN_OPEN', timesheet_status: 'SUBMITTED', timesheet_reason: '7.50h / 7.00h logged', applicable_working_hours: 7.0, required_timesheet_hours: 7.0, missing_hours: 0, shift_start_time: '06:00:00.000', shift_end_time: '', target_date: d, days_worked: 1, days_leave: 0, leave_hours: 0, net_shift_hours: 7.0, total_task_hours: 7.5, primary_client: 'Hurix', primary_project: 'HDS', activity_breakdown: rec2.activity_breakdown, tasks: rec2.tasks, tasks_count: 1, daily_records: dr2 }
             ];
           })(),
           leaveQueue: []
         };
         adminDataCache = mockRes;
         renderAdminDashboard(mockRes);
+      }
+    }
+
+    function triggerManualDailyMonitorSync() {
+      var btn = document.getElementById('runDailyMonitorSyncBtn');
+      var origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Syncing...';
+      }
+
+      var dateEl = document.getElementById('rosterFilterDate');
+      var topDateEl = document.getElementById('adminFilterDate');
+      var targetDate = (dateEl && dateEl.value) ? dateEl.value : ((topDateEl && topDateEl.value) ? topDateEl.value : getLocalTodayIso());
+      var payload = {
+        date: targetDate,
+        caller_emp_id: (typeof currentUser !== 'undefined' && currentUser && currentUser.emp_id) ? currentUser.emp_id : '',
+        caller_email: (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email : ''
+      };
+
+      var resetBtn = function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml || '<i class="fa-solid fa-arrows-rotate me-1"></i>Sync Daily Master';
+        }
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            resetBtn();
+            if (res && res.success) {
+              if (typeof showToast === 'function') showToast(res.message || 'Daily monitoring sync complete.', 'success');
+              else alert(res.message || 'Daily monitoring sync complete.');
+              loadAdminDashboardData(false);
+            } else {
+              alert('Daily Monitor Sync Error: ' + (res && res.message ? res.message : 'Unknown error'));
+            }
+          })
+          .withFailureHandler(function (err) {
+            resetBtn();
+            alert('Daily Monitor Sync Failed: ' + (err && err.message ? err.message : String(err)));
+          })
+          .runManualDailyMonitorSync(payload);
+      } else {
+        resetBtn();
+        alert('Daily Master Monitoring Sync simulated for ' + targetDate + ' (Preview mode).');
       }
     }
 
@@ -5483,7 +5589,12 @@ window.google.script.run = {
       ALL: 'Total Associates',
       ACTIVE_IN: 'Clocked In / Active',
       NOT_CLOCKED_IN: 'Not Clocked In',
-      ON_LEAVE: 'On Leave / Absent',
+      CLOCKED_IN_OPEN: 'Clocked In – Not Clocked Out',
+      COMPLETED: 'Completed (Clocked In & Out)',
+      TS_SUBMITTED: 'Timesheet Submitted',
+      TS_NOT_SUBMITTED: 'Timesheet Not Submitted',
+      TS_INCOMPLETE: 'Incomplete Timesheets',
+      ON_LEAVE: 'On Leave',
       SHIFT_HOURS: 'Net Shift Hours',
       AVAIL_PROD: 'Available Productive Hrs',
       ACTIVE_PROD: 'Active Productive Hrs',
@@ -5544,7 +5655,7 @@ window.google.script.run = {
       if (sh === 'WO' || sh === 'HOLIDAY' || sh === 'ABSENT' || att === 'WO' || att === 'HOLIDAY' || att === 'ABSENT') {
         return false;
       }
-      if (sh === 'OPEN' || sh === 'CLOSED') return true;
+      if (sh === 'OPEN' || sh === 'CLOSED' || sh === 'AUTO_CLOSED') return true;
       if (hasRosterTimeStr(emp.shift_start_time)) return true;
       if (att === 'NOT CLOCKED IN' || att === 'NOT_CLOCKED_IN' || att === 'NOT CLOCKED') return false;
       var workedDays = Number(emp.days_worked || 0);
@@ -5556,9 +5667,70 @@ window.google.script.run = {
     function isResourceClockedOut(emp) {
       if (!emp) return false;
       var sh = String(emp.shift_status || '').trim().toUpperCase();
-      if (sh === 'CLOSED') return true;
+      if (sh === 'CLOSED' || sh === 'AUTO_CLOSED') return true;
       if (hasRosterTimeStr(emp.shift_end_time)) return true;
       return false;
+    }
+
+    function getResourceClockMonitoringStatus(emp) {
+      if (!emp) return 'NOT_CLOCKED_IN';
+      var pre = String(emp.clock_monitoring_status || '').trim().toUpperCase();
+      if (pre === 'CLOCKED_IN_OPEN' || pre === 'COMPLETED' || pre === 'NOT_CLOCKED_IN' || pre === 'ON_LEAVE' || pre === 'WO_HOLIDAY') {
+        return pre;
+      }
+      var cat = getNormalizedAttendanceCategory(emp);
+      if (cat === 'WO' || cat === 'HOLIDAY') return 'WO_HOLIDAY';
+      var clockedIn = isResourceClockedIn(emp);
+      var clockedOut = isResourceClockedOut(emp);
+      if (!clockedIn && isResourceOnLeave(emp)) return 'ON_LEAVE';
+      if (clockedIn && clockedOut) return 'COMPLETED';
+      if (clockedIn) return 'CLOCKED_IN_OPEN';
+      return 'NOT_CLOCKED_IN';
+    }
+
+    function getResourceTimesheetMeta(emp) {
+      if (!emp) return { status: 'NOT_SUBMITTED', reason: 'No timesheet entries', requiredHours: 8 };
+      var pre = String(emp.timesheet_status || '').trim().toUpperCase();
+      if (pre === 'SUBMITTED' || pre === 'NOT_SUBMITTED' || pre === 'INCOMPLETE' || pre === 'EXEMPT_LEAVE_OFF') {
+        return {
+          status: pre,
+          reason: emp.timesheet_reason || '',
+          requiredHours: Number(emp.required_timesheet_hours || 0)
+        };
+      }
+      var cat = getNormalizedAttendanceCategory(emp);
+      var isOff = (cat === 'WO' || cat === 'HOLIDAY');
+      var clockMon = getResourceClockMonitoringStatus(emp);
+      var isFullLeave = !isOff && clockMon === 'ON_LEAVE';
+      var tasks = Array.isArray(emp.tasks) ? emp.tasks : [];
+      var taskCount = (emp.tasks_count !== undefined && emp.tasks_count !== null) ? Number(emp.tasks_count) : tasks.length;
+      var totalTaskHrs = Number(emp.total_task_hours || emp.actual_worked_hours || 0);
+      var shiftStr = String(emp.shift_type || 'General').toLowerCase();
+      var stdHrs = Number(emp.applicable_working_hours) || ((shiftStr === '1st' || shiftStr === 'afternoon' || shiftStr === '2nd') ? 7.0 : 8.0);
+      var leaveHrs = Number(emp.leave_hours || 0);
+      var reqHrs = (isOff || isFullLeave) ? 0 : Math.max(0, Number((stdHrs - leaveHrs).toFixed(2)));
+
+      if ((isOff || isFullLeave) && taskCount === 0 && totalTaskHrs <= 0) {
+        return { status: 'EXEMPT_LEAVE_OFF', reason: isOff ? 'Week Off / Holiday' : 'Approved Full-Day Leave', requiredHours: 0 };
+      }
+      if (taskCount === 0 && totalTaskHrs <= 0) {
+        return { status: 'NOT_SUBMITTED', reason: 'No timesheet entries logged', requiredHours: reqHrs };
+      }
+      var hasIncompleteTask = false;
+      for (var ti = 0; ti < tasks.length; ti++) {
+        var tk = tasks[ti] || {};
+        var tst = String(tk.task_status || '').trim().toUpperCase();
+        var tpct = (tk.completion_pct !== undefined && tk.completion_pct !== '') ? Number(tk.completion_pct) : 100;
+        var thrs = Number(tk.actual_worked_hours || tk.hours_worked || tk.duration || 0);
+        if (thrs <= 0 || tst === 'OPEN' || tst === 'IN_PROGRESS' || tst === 'IN PROGRESS' || tst === 'PENDING' || tst === 'INCOMPLETE' || (!isNaN(tpct) && tpct > 0 && tpct < 100)) {
+          hasIncompleteTask = true;
+          break;
+        }
+      }
+      if (hasIncompleteTask || (reqHrs > 0 && totalTaskHrs + 0.25 < reqHrs)) {
+        return { status: 'INCOMPLETE', reason: totalTaskHrs.toFixed(2) + 'h / ' + reqHrs.toFixed(2) + 'h logged', requiredHours: reqHrs };
+      }
+      return { status: 'SUBMITTED', reason: totalTaskHrs.toFixed(2) + 'h / ' + reqHrs.toFixed(2) + 'h logged', requiredHours: reqHrs };
     }
 
     function getEmployeeActivityStats(emp) {
@@ -5587,6 +5759,12 @@ window.google.script.run = {
           shift_type: rec.shift_type !== undefined ? rec.shift_type : (emp.shift_type || 'General'),
           shift_status: rec.shift_status !== undefined ? rec.shift_status : 'NOT_CLOCKED_IN',
           attendance_status: rec.attendance_status !== undefined ? rec.attendance_status : 'Not Clocked In',
+          clock_monitoring_status: rec.clock_monitoring_status,
+          timesheet_status: rec.timesheet_status,
+          timesheet_reason: rec.timesheet_reason,
+          applicable_working_hours: rec.applicable_working_hours,
+          required_timesheet_hours: rec.required_timesheet_hours,
+          missing_hours: rec.missing_hours,
           shift_start_time: rec.shift_start_time || '',
           shift_end_time: rec.shift_end_time || '',
           net_shift_hours: Number(rec.net_shift_hours || 0),
@@ -5603,6 +5781,12 @@ window.google.script.run = {
         target_date: targetDate,
         shift_status: 'NOT_CLOCKED_IN',
         attendance_status: 'Not Clocked In',
+        clock_monitoring_status: 'NOT_CLOCKED_IN',
+        timesheet_status: 'NOT_SUBMITTED',
+        timesheet_reason: 'No timesheet entries logged',
+        applicable_working_hours: emp.applicable_working_hours || 8,
+        required_timesheet_hours: emp.applicable_working_hours || 8,
+        missing_hours: emp.applicable_working_hours || 8,
         shift_start_time: '',
         shift_end_time: '',
         net_shift_hours: 0,
@@ -5683,12 +5867,23 @@ window.google.script.run = {
       var stats = getEmployeeActivityStats(emp);
       var netShift = Number(emp.net_shift_hours || emp.total_shift_hours || 0);
       var attCat = getNormalizedAttendanceCategory(emp);
+      var tsMeta = getResourceTimesheetMeta(emp);
 
       switch (kpiKey) {
         case 'ACTIVE_IN':
           return isResourceClockedIn(emp);
         case 'NOT_CLOCKED_IN':
           return !isResourceClockedIn(emp) && !isResourceOnLeave(emp) && attCat !== 'WO' && attCat !== 'HOLIDAY';
+        case 'CLOCKED_IN_OPEN':
+          return isResourceClockedIn(emp) && !isResourceClockedOut(emp);
+        case 'COMPLETED':
+          return isResourceClockedIn(emp) && isResourceClockedOut(emp);
+        case 'TS_SUBMITTED':
+          return tsMeta.status === 'SUBMITTED';
+        case 'TS_NOT_SUBMITTED':
+          return tsMeta.status === 'NOT_SUBMITTED';
+        case 'TS_INCOMPLETE':
+          return tsMeta.status === 'INCOMPLETE';
         case 'ON_LEAVE':
           return isResourceOnLeave(emp);
         case 'SHIFT_HOURS':
@@ -5704,6 +5899,41 @@ window.google.script.run = {
         default:
           return true;
       }
+    }
+
+    function updateMonitoringStripCounts(pool) {
+      var list = Array.isArray(pool) ? pool : [];
+      var cIn = 0, cNotIn = 0, cOpen = 0, cComp = 0;
+      var tsSub = 0, tsNot = 0, tsInc = 0;
+
+      list.forEach(function (emp) {
+        var attCat = getNormalizedAttendanceCategory(emp);
+        var clocked = isResourceClockedIn(emp);
+        var clockedOut = isResourceClockedOut(emp);
+        if (clocked) {
+          cIn++;
+          if (clockedOut) cComp++;
+          else cOpen++;
+        } else if (!isResourceOnLeave(emp) && attCat !== 'WO' && attCat !== 'HOLIDAY') {
+          cNotIn++;
+        }
+        var ts = getResourceTimesheetMeta(emp).status;
+        if (ts === 'SUBMITTED') tsSub++;
+        else if (ts === 'INCOMPLETE') tsInc++;
+        else if (ts === 'NOT_SUBMITTED') tsNot++;
+      });
+
+      var setTxt = function (id, val) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      setTxt('monClockedInCount', cIn);
+      setTxt('monNotClockedInCount', cNotIn);
+      setTxt('monClockedInOpenCount', cOpen);
+      setTxt('monCompletedCount', cComp);
+      setTxt('monTsSubmittedCount', tsSub);
+      setTxt('monTsNotSubmittedCount', tsNot);
+      setTxt('monTsIncompleteCount', tsInc);
     }
 
     function updateKpiCardActiveUI() {
@@ -5722,11 +5952,24 @@ window.google.script.run = {
         }
       });
 
+      var monPills = document.querySelectorAll('[data-mon-pill]');
+      monPills.forEach(function (pill) {
+        var pillKey = pill.getAttribute('data-mon-pill');
+        if (activeKpiDrilldown && pillKey === activeKpiDrilldown) {
+          pill.style.boxShadow = '0 0 0 2px rgba(13, 110, 253, 0.45)';
+          pill.style.fontWeight = '700';
+          pill.classList.add('active');
+        } else {
+          pill.style.boxShadow = '';
+          pill.classList.remove('active');
+        }
+      });
+
       var badge = document.getElementById('rosterKpiActiveBadge');
       var label = document.getElementById('rosterKpiActiveLabel');
       if (badge && label) {
         if (activeKpiDrilldown) {
-          label.textContent = 'KPI: ' + (KPI_DRILLDOWN_LABELS[activeKpiDrilldown] || activeKpiDrilldown);
+          label.textContent = 'Filter: ' + (KPI_DRILLDOWN_LABELS[activeKpiDrilldown] || activeKpiDrilldown);
           badge.classList.remove('d-none');
         } else {
           badge.classList.add('d-none');
@@ -5839,6 +6082,7 @@ window.google.script.run = {
       var teamEl = document.getElementById('rosterFilterTeam');
       var roleEl = document.getElementById('rosterFilterRole');
       var attEl = document.getElementById('rosterFilterAttendance');
+      var tsEl = document.getElementById('rosterFilterTimesheet');
       var dateEl = document.getElementById('rosterFilterDate');
       var loadingBadge = document.getElementById('rosterDateLoadingBadge');
 
@@ -5849,6 +6093,7 @@ window.google.script.run = {
       if (teamEl) teamEl.value = 'ALL';
       if (roleEl) roleEl.value = 'ALL';
       if (attEl) attEl.value = 'ALL';
+      if (tsEl) tsEl.value = 'ALL';
       if (dateEl) dateEl.value = '';
       if (loadingBadge) loadingBadge.classList.add('d-none');
 
@@ -5866,7 +6111,17 @@ window.google.script.run = {
       var teamVal = (document.getElementById('rosterFilterTeam') || {}).value || 'ALL';
       var roleVal = (document.getElementById('rosterFilterRole') || {}).value || 'ALL';
       var attVal = (document.getElementById('rosterFilterAttendance') || {}).value || 'ALL';
+      var tsVal = (document.getElementById('rosterFilterTimesheet') || {}).value || 'ALL';
       var dateVal = ((document.getElementById('rosterFilterDate') || {}).value || '').trim();
+
+      // Update Date & Team scoped monitoring strip counts dynamically
+      var dateTeamPool = (teamVal === 'ALL')
+        ? baseList
+        : baseList.filter(function (emp) {
+            var empTeam = String(emp.team || '').trim() || 'Unassigned';
+            return empTeam.toLowerCase() === teamVal.toLowerCase();
+          });
+      updateMonitoringStripCounts(dateTeamPool);
 
       var filteredList = baseList.filter(function (emp) {
         if (!matchesKpiDrilldown(emp, activeKpiDrilldown)) return false;
@@ -5913,6 +6168,11 @@ window.google.script.run = {
           }
         }
 
+        if (tsVal !== 'ALL') {
+          var empTsStatus = getResourceTimesheetMeta(emp).status;
+          if (empTsStatus !== tsVal) return false;
+        }
+
         return true;
       });
 
@@ -5921,7 +6181,7 @@ window.google.script.run = {
         var hasAnyActive = Boolean(
           searchVal || clockInVal !== 'ALL' || clockOutVal !== 'ALL' ||
           teamVal !== 'ALL' || roleVal !== 'ALL' || attVal !== 'ALL' ||
-          dateVal || activeKpiDrilldown
+          tsVal !== 'ALL' || dateVal || activeKpiDrilldown
         );
         clearBtn.className = hasAnyActive
           ? 'btn btn-warning text-dark btn-sm fw-semibold'
@@ -5981,9 +6241,9 @@ window.google.script.run = {
         } else if (isHol) {
           statusBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="fa-solid fa-champagne-glasses me-1"></i>Holiday</span>';
         } else if (shUpper === 'OPEN') {
-          statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-circle text-success me-1" style="font-size:0.5rem;"></i>Clocked In</span>';
-        } else if (shUpper === 'CLOSED') {
-          statusBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Completed</span>';
+          statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-circle text-success me-1" style="font-size:0.5rem;"></i>Clocked In &ndash; Not Out</span>';
+        } else if (shUpper === 'CLOSED' || shUpper === 'AUTO_CLOSED') {
+          statusBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">' + (shUpper === 'AUTO_CLOSED' ? 'Completed (Auto)' : 'Completed') + '</span>';
         } else if (normAtt === 'ABSENT') {
           statusBadge = '<span class="badge bg-danger text-white">Absent</span>';
         } else if (normAtt === 'PL' || normAtt === 'UL' || normAtt === 'HL' || normAtt === 'PERMISSION' || normAtt === 'LEAVE' || Number(emp.days_leave || 0) > 0) {
@@ -5991,6 +6251,19 @@ window.google.script.run = {
           statusBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">' + escapeHtml(leaveLabel) + '</span>';
         } else if (normAtt === 'PRESENT') {
           statusBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle">Present</span>';
+        }
+
+        var tsMeta = getResourceTimesheetMeta(emp);
+        var tsBadgeTitle = escapeHtmlAttr(tsMeta.reason || '');
+        var tsBadge = '';
+        if (tsMeta.status === 'SUBMITTED') {
+          tsBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;" title="${tsBadgeTitle}"><i class="fa-solid fa-check-double me-1"></i>TS: Submitted</span>`;
+        } else if (tsMeta.status === 'INCOMPLETE') {
+          tsBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.68rem;" title="${tsBadgeTitle}"><i class="fa-solid fa-triangle-exclamation me-1"></i>TS: Incomplete</span>`;
+        } else if (tsMeta.status === 'EXEMPT_LEAVE_OFF') {
+          tsBadge = `<span class="badge bg-secondary-subtle text-secondary border" style="font-size:0.68rem;" title="${tsBadgeTitle}">TS: Leave / Off</span>`;
+        } else {
+          tsBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size:0.68rem;" title="${tsBadgeTitle}"><i class="fa-solid fa-xmark me-1"></i>TS: Not Submitted</span>`;
         }
 
         var safeEmpId = escapeHtml(emp.emp_id || '');
@@ -6048,7 +6321,7 @@ window.google.script.run = {
           <td>
             <div class="d-flex flex-column gap-1">
               <div>${shiftBadge}</div>
-              <div>${statusBadge}</div>
+              <div class="d-flex flex-wrap gap-1">${statusBadge} ${tsBadge}</div>
               ${inOutLine}
               ${periodDaysText}
             </div>
@@ -6169,7 +6442,7 @@ window.google.script.run = {
           var hrs = Number(t.actual_worked_hours) || 0;
           sumHours += hrs;
           var badgeClass = colorMap[act] || 'bg-light text-dark border';
-          var dateDisplay = t.work_start_time || t.created_at || t.normalizedDate || '--';
+          var dateDisplay = t.created_at || t.date || t.normalizedDate || '--';
 
           var tr = document.createElement('tr');
           tr.innerHTML = `
@@ -7320,15 +7593,14 @@ window.google.script.run = {
       var billableMins = 0, trainingMins = 0, downtimeMins = 0, breakMins = 0;
       var segmentsHtml = '';
 
-      // Render Task Segments
+      // Render Task Segments (use actual_worked_hours directly; support legacy start/end timestamps if present)
       tasks.forEach(function (t) {
         var tStart = parseTimeStringToDate(t.work_start_time || t.start_time, todayStr);
         var tEnd = parseTimeStringToDate(t.work_end_time || t.end_time, todayStr);
-        if (tStart && tEnd && tEnd > tStart) {
-          var durMins = (tEnd.getTime() - tStart.getTime()) / (1000 * 60);
-          var offsetMins = Math.max(0, (tStart.getTime() - sTime.getTime()) / (1000 * 60));
+        var explicitHrs = Number(t.actual_worked_hours) || Number(t.hours_worked) || 0;
+        var durMins = (tStart && tEnd && tEnd > tStart) ? ((tEnd.getTime() - tStart.getTime()) / (1000 * 60)) : (explicitHrs * 60);
+        if (durMins > 0) {
           var widthPct = Math.min(100, Math.max(2, (durMins / totalShiftMins) * 100));
-          var leftPct = Math.min(100, Math.max(0, (offsetMins / totalShiftMins) * 100));
 
           var actCat = String(t.activity_type || t.activity_category || '').toLowerCase();
           var projName = String(t.project || t.project_name || t.active_project || '').toLowerCase();
@@ -7352,9 +7624,10 @@ window.google.script.run = {
             billableMins += durMins;
           }
 
-          var startStr = formatAmPmTime(t.work_start_time || t.start_time);
-          var endStr = formatAmPmTime(t.work_end_time || t.end_time);
-          var titleAttr = `${t.active_client || t.client || 'Task'} - ${trackLabel} (${startStr} - ${endStr} | ${(durMins / 60).toFixed(2)} hrs)`;
+          var hrsLabel = (durMins / 60).toFixed(2) + ' hrs';
+          var titleAttr = (tStart && tEnd)
+            ? `${t.active_client || t.client || 'Task'} - ${trackLabel} (${formatAmPmTime(t.work_start_time || t.start_time)} - ${formatAmPmTime(t.work_end_time || t.end_time)} | ${hrsLabel})`
+            : `${t.active_client || t.client || 'Task'} - ${trackLabel} (${hrsLabel})`;
 
           segmentsHtml += `<div class="${segClass}" style="width: ${widthPct.toFixed(2)}%;" title="${escapeHtmlAttr(titleAttr)}"></div>`;
         }
@@ -7976,12 +8249,21 @@ window.google.script.run = {
         "Internal Meeting Hours",
         "Training Hours",
         "Idle Hours",
-        "Down Time Hours"
+        "Down Time Hours",
+        "Clock Monitoring Status",
+        "Clock In Time",
+        "Clock Out Time",
+        "Timesheet Status",
+        "Timesheet Details",
+        "Missing Shift Hrs"
       ];
 
       var csvRows = [headers.map(escapeCsvCell).join(",")];
+      var exportPool = (Array.isArray(currentDisplayedRosterList) && currentDisplayedRosterList.length > 0)
+        ? currentDisplayedRosterList
+        : adminDataCache.employeeStatusList;
 
-      adminDataCache.employeeStatusList.forEach(function (emp) {
+      exportPool.forEach(function (emp) {
         var actB = emp.activity_breakdown || {};
         var prodHrs = Number(actB['Production'] || 0).toFixed(2);
         var suppHrs = Number(actB['Support'] || 0).toFixed(2);
@@ -7994,6 +8276,11 @@ window.google.script.run = {
         var netShift = Number(emp.net_shift_hours || emp.total_shift_hours || 0).toFixed(2);
         var leaveHrs = Number(emp.leave_hours || 0).toFixed(2);
         var workLogs = Number(emp.total_task_hours || emp.actual_worked_hours || 0).toFixed(2);
+        var monStatus = typeof getResourceClockMonitoringStatus === 'function' ? getResourceClockMonitoringStatus(emp) : (emp.clock_monitoring_status || emp.shift_status || '');
+        var tsMetaExp = typeof getResourceTimesheetMeta === 'function' ? getResourceTimesheetMeta(emp) : { status: emp.timesheet_status || '', reason: emp.timesheet_reason || '' };
+        var inTimeExp = (typeof hasRosterTimeStr === 'function' && hasRosterTimeStr(emp.shift_start_time)) ? formatRosterClockTime(emp.shift_start_time) : '--';
+        var outTimeExp = (typeof hasRosterTimeStr === 'function' && hasRosterTimeStr(emp.shift_end_time)) ? formatRosterClockTime(emp.shift_end_time) : '--';
+        var missHrsExp = Number(emp.missing_hours || 0).toFixed(2);
 
         var row = [
           emp.emp_id || '',
@@ -8014,7 +8301,13 @@ window.google.script.run = {
           internalMeetHrs,
           trainingHrs,
           idleHrs,
-          downtimeHrs
+          downtimeHrs,
+          monStatus,
+          inTimeExp,
+          outTimeExp,
+          tsMetaExp.status,
+          tsMetaExp.reason || '',
+          missHrsExp
         ];
 
         csvRows.push(row.map(escapeCsvCell).join(","));
@@ -8222,9 +8515,10 @@ window.google.script.run = {
             var key = cName + ' - ' + pName;
 
             var tAct = Number(t.actual_worked_hours) || 0;
-            var tEarn = Number(t.productive_hours || t.earned_hours) || 0;
-            var tBench = Number(t.bench_hours) || 0;
-            var tIdle = Number(t.idle_hours) || 0;
+            var tActType = String(t.activity_type || '').toLowerCase();
+            var tEarn = Number(t.productive_hours || t.earned_hours || (tActType === 'production' || tActType === 'support' ? tAct : 0)) || 0;
+            var tBench = Number(t.bench_hours || (tActType.indexOf('training') !== -1 ? tAct : 0)) || 0;
+            var tIdle = Number(t.idle_hours || (tActType === 'idle' ? tAct : 0)) || 0;
 
             if (!projMap[key]) {
               projMap[key] = { client: cName, project: pName, staffSet: {}, worked: 0, earned: 0, bench: 0, idle: 0 };

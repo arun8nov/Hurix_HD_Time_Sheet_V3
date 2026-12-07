@@ -21,7 +21,7 @@ window.addEventListener('DOMContentLoaded', function() {
   try {
     // Prepare deterministic 5-resource dataset with 2 dates of daily_records
     var emp1Day1 = { date: '2026-12-01', shift_type: 'General', shift_status: 'CLOSED', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '18:00:00.000', net_shift_hours: 8, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 7, tasks_count: 1, tasks: [{ client: 'Hurix', project: 'HDS', activity: 'Production', duration: 7 }], activity_breakdown: { 'Production': 7 } };
-    var emp1Day2 = { date: '2026-12-02', shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', net_shift_hours: 8, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 6, tasks_count: 1, tasks: [{ client: 'Hurix', project: 'HDS', activity: 'Production', duration: 6 }], activity_breakdown: { 'Production': 6 } };
+    var emp1Day2 = { date: '2026-12-02', shift_type: 'General', shift_status: 'OPEN', attendance_status: 'Present', shift_start_time: '09:00:00.000', shift_end_time: '', net_shift_hours: 8, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 8, tasks_count: 1, tasks: [{ client: 'Hurix', project: 'HDS', activity: 'Production', duration: 8 }], activity_breakdown: { 'Production': 8 } };
 
     var emp2Day1 = { date: '2026-12-01', shift_type: '1st', shift_status: 'NOT_CLOCKED_IN', attendance_status: 'Absent', shift_start_time: '', shift_end_time: '', net_shift_hours: 0, leave_hours: 0, days_worked: 0, days_leave: 0, total_task_hours: 0, tasks_count: 0, tasks: [], activity_breakdown: {} };
     var emp2Day2 = { date: '2026-12-02', shift_type: '1st', shift_status: 'CLOSED', attendance_status: 'Present', shift_start_time: '06:00:00.000', shift_end_time: '15:00:00.000', net_shift_hours: 8, leave_hours: 0, days_worked: 1, days_leave: 0, total_task_hours: 6, tasks_count: 2, tasks: [], activity_breakdown: { 'Support': 4, 'Idle': 2 } };
@@ -37,7 +37,9 @@ window.addEventListener('DOMContentLoaded', function() {
       dateRange: { start: '2026-12-01', end: '2026-12-02' },
       filters: { clients: ['Hurix'], projects: ['HDS'], teams: ['Annotation', 'Quality', 'Operations'], shifts: ['General', '1st'] },
       summary: {
-        totalEmployees: 5, clockedInCount: 2, notClockedInCount: 1, leaveCount: 1, totalLeaveHours: 8,
+        totalEmployees: 5, clockedInCount: 2, clockedInOpenCount: 1, completedShiftCount: 1, notClockedInCount: 1,
+        timesheetSubmittedCount: 1, timesheetNotSubmittedCount: 1, timesheetIncompleteCount: 1,
+        leaveCount: 1, totalLeaveHours: 8,
         totalShiftHours: 16, availableProductiveHours: 14, totalAvailableProductionHours: 14,
         productionHours: 10, productionUtilizationPct: 71.4, totalNonProdHours: 2,
         meetingHours: 0, trainingHours: 0, idleHours: 2, downTimeHours: 0,
@@ -74,6 +76,21 @@ window.addEventListener('DOMContentLoaded', function() {
     var kpiOrder = Array.prototype.map.call(document.querySelectorAll('[data-kpi-card]'), function(el) { return el.getAttribute('data-kpi-card'); }).join(',');
     check('Not Clocked In KPI rendered next to Active/In', notClockedVal.trim() === '1' && kpiOrder.indexOf('ACTIVE_IN,NOT_CLOCKED_IN,ON_LEAVE') !== -1, 'val=' + notClockedVal.trim() + ' order=' + kpiOrder);
     check('Breakdown section removed', !document.getElementById('activityBreakdownContainer') && !document.getElementById('clientBreakdownTableBody') && !document.getElementById('projectBreakdownTableBody'), 'removed=' + (!document.getElementById('activityBreakdownContainer')));
+    check('Clock-In & Timesheet Monitoring Strip counts rendered',
+      document.getElementById('monClockedInCount').textContent === '2' &&
+      document.getElementById('monClockedInOpenCount').textContent === '1' &&
+      document.getElementById('monCompletedCount').textContent === '1' &&
+      document.getElementById('monNotClockedInCount').textContent === '1' &&
+      document.getElementById('monTsSubmittedCount').textContent === '1' &&
+      document.getElementById('monTsIncompleteCount').textContent === '1' &&
+      document.getElementById('monTsNotSubmittedCount').textContent === '1',
+      'in=' + document.getElementById('monClockedInCount').textContent +
+      ' open=' + document.getElementById('monClockedInOpenCount').textContent +
+      ' comp=' + document.getElementById('monCompletedCount').textContent +
+      ' notIn=' + document.getElementById('monNotClockedInCount').textContent +
+      ' tsSub=' + document.getElementById('monTsSubmittedCount').textContent +
+      ' tsInc=' + document.getElementById('monTsIncompleteCount').textContent +
+      ' tsNot=' + document.getElementById('monTsNotSubmittedCount').textContent);
 
     // 1. Clock-In filter
     document.getElementById('rosterFilterClockIn').value = 'CLOCKED_IN';
@@ -162,6 +179,35 @@ window.addEventListener('DOMContentLoaded', function() {
     clearRosterDynamicFilters();
     toggleKpiDrilldown('NOT_CLOCKED_IN');
     check('KPI NOT_CLOCKED_IN', visibleNames() === 'EMP4', visibleNames());
+
+    toggleKpiDrilldown('CLOCKED_IN_OPEN');
+    check('Monitoring Pill CLOCKED_IN_OPEN (In - Not Out)', visibleNames() === 'EMP1', visibleNames());
+
+    toggleKpiDrilldown('COMPLETED');
+    check('Monitoring Pill COMPLETED', visibleNames() === 'EMP2', visibleNames());
+
+    toggleKpiDrilldown('TS_SUBMITTED');
+    check('Monitoring Pill TS_SUBMITTED', visibleNames() === 'EMP1', visibleNames());
+
+    toggleKpiDrilldown('TS_INCOMPLETE');
+    check('Monitoring Pill TS_INCOMPLETE', visibleNames() === 'EMP2', visibleNames());
+
+    toggleKpiDrilldown('TS_NOT_SUBMITTED');
+    check('Monitoring Pill TS_NOT_SUBMITTED (unsubmitted visible)', visibleNames() === 'EMP4', visibleNames());
+
+    clearRosterDynamicFilters();
+    document.getElementById('rosterFilterTimesheet').value = 'INCOMPLETE';
+    applyRosterDynamicFilters();
+    check('Timesheet Filter Dropdown INCOMPLETE', visibleNames() === 'EMP2', visibleNames());
+
+    clearRosterDynamicFilters();
+    document.getElementById('rosterFilterTeam').value = 'Quality';
+    applyRosterDynamicFilters();
+    check('Monitoring Strip updates Team-wise (Quality: Completed=1, TS_Incomplete=1)',
+      document.getElementById('monCompletedCount').textContent === '1' &&
+      document.getElementById('monTsIncompleteCount').textContent === '1' &&
+      document.getElementById('monClockedInOpenCount').textContent === '0',
+      'comp=' + document.getElementById('monCompletedCount').textContent + ' tsInc=' + document.getElementById('monTsIncompleteCount').textContent);
 
     clearRosterDynamicFilters();
     toggleKpiDrilldown('NON_PROD');
