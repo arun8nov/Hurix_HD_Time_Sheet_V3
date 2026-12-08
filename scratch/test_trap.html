@@ -1531,6 +1531,7 @@ window.google.script.run = {
               Cancel
             </button>
           </div>
+          <div id="taskSubmitFeedback" class="small fw-semibold mt-2 d-none"></div>
         </form>
       </div>
 
@@ -3352,24 +3353,21 @@ window.google.script.run = {
         populateClientDropdowns();
       }
 
-      if (opts.skipShiftFetch || clockInSyncPending) {
-        if (!isMgmtAdmin) {
-          syncUserShiftUI();
-          reloadUserTasks(true);
-          checkMissingTimesheetBanner(user);
-        }
-        return;
-      }
-
-      // Fetch latest active shift state from server for logged-in user (only if not Management Admin)
+      // Fetch live attendance shift, work logs, and missing timesheet banner in parallel (no RPC waterfall)
       if (!isMgmtAdmin && typeof google !== 'undefined' && google.script && google.script.run) {
+        reloadUserTasks(true);
+        checkMissingTimesheetBanner(user);
+
+        if (opts.skipShiftFetch || clockInSyncPending) {
+          syncUserShiftUI();
+          return;
+        }
+
         google.script.run
           .withSuccessHandler(function (shift) {
             if (clockInSyncPending) return; // Do not overwrite an active in-flight login clock-in!
             if (shift) activeShiftState = shift;
             syncUserShiftUI();
-            reloadUserTasks(true);
-            checkMissingTimesheetBanner(user);
 
             // Require employees to select shift if not chosen yet for today
             if (!isAdmin && (!shift || !shift.shift_type || shift.shift_status === 'NOT_CLOCKED_IN')) {
@@ -3378,10 +3376,9 @@ window.google.script.run = {
               }, 400);
             }
           })
-          .withFailureHandler(function () {
+          .withFailureHandler(function (err) {
+            console.warn('getActiveUserShiftState error:', err);
             syncUserShiftUI();
-            reloadUserTasks(true);
-            checkMissingTimesheetBanner(user);
           })
           .getActiveUserShiftState(user.emp_id);
       } else if (!isMgmtAdmin) {
@@ -3738,8 +3735,9 @@ window.google.script.run = {
 
           var proofElem = document.getElementById('summaryProofLink');
           if (proofElem) {
-            if (activeShiftState.proof_url) {
-              proofElem.innerHTML = `<a href="${activeShiftState.proof_url}" target="_blank" class="btn btn-sm btn-outline-primary py-0"><i class="fa-solid fa-file-pdf me-1"></i>View Document</a>`;
+            var rawProof = String(activeShiftState.proof_url || '').trim();
+            if (rawProof && (/^https?:\/\//i.test(rawProof) || rawProof.charAt(0) === '/')) {
+              proofElem.innerHTML = `<a href="${escapeHtmlAttr(rawProof)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0"><i class="fa-solid fa-file-pdf me-1"></i>View Document</a>`;
             } else {
               proofElem.innerHTML = '<span class="text-muted">No attachment</span>';
             }
@@ -3979,6 +3977,9 @@ window.google.script.run = {
           confirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Uploading to Drive...';
         }
 
+        reader.onerror = function () {
+          executeClockOutRequest(permHrs, proofUrlInput);
+        };
         reader.onload = function (e) {
           var base64Data = e.target.result;
           if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -4044,7 +4045,7 @@ window.google.script.run = {
               if (urlEl) urlEl.value = '';
               if (fileEl) fileEl.value = '';
               syncUserShiftUI();
-              reloadUserTasks();
+              reloadUserTasks(true);
               if (currentUser && currentUser.emp_id) {
                 triggerAsyncExternalSync(getLocalTodayIso(), currentUser.emp_id);
               }
@@ -4165,6 +4166,9 @@ window.google.script.run = {
         var file = proofFileInput.files[0];
         var reader = new FileReader();
 
+        reader.onerror = function () {
+          executeLeaveRequest(dateVal, category, permHrs, proofUrlInput, remarks);
+        };
         reader.onload = function (evt) {
           var base64Data = evt.target.result;
           if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -4499,7 +4503,7 @@ window.google.script.run = {
       var taskBtn = document.getElementById('submitTaskBtn');
       if (taskBtn && taskBtn.disabled) return;
 
-      var project = document.getElementById('taskProjectSelect').value;
+      var project = document.getElementById('taskProjectSelect') ? document.getElementById('taskProjectSelect').value : '';
       var client = document.getElementById('taskClientSelect') ? document.getElementById('taskClientSelect').value : '';
       if (!client && project && clientMasterData) {
         var matchC = clientMasterData.find(function (c) {
@@ -4511,15 +4515,24 @@ window.google.script.run = {
         client = currentUser.default_client || 'iMerit';
       }
       var activityElem = document.getElementById('taskActivitySelect');
-      var activityType = activityElem ? activityElem.value : 'Production';
+      var activityType = activityElem ? activityElem.value : '';
       var hoursWorked = Number(document.getElementById('taskHoursWorkedInput').value) || 0;
       var remarks = document.getElementById('taskRemarksInput') ? document.getElementById('taskRemarksInput').value : '';
 
+      if (!project) {
+        alert('Please select a Project before logging your work entry.');
+        return;
+      }
+      if (!activityType) {
+        alert('Please select an Activity type before logging your work entry.');
+        return;
+      }
       if (hoursWorked <= 0) {
         alert('Please enter valid hours worked (e.g. 1.5).');
         return;
       }
 
+      var wasEditingTask = Boolean(editingTaskLogId);
       var now = new Date();
 
       var payload = {
@@ -4537,28 +4550,52 @@ window.google.script.run = {
       };
 
       var btn = document.getElementById('submitTaskBtn');
+      var restoreTaskSubmitButton = function (isEditMode) {
+        if (!btn) return;
+        btn.disabled = false;
+        btn.innerHTML = isEditMode
+          ? '<i class="fa-solid fa-floppy-disk me-2"></i>Update Work Log'
+          : '<i class="fa-solid fa-plus-circle me-2"></i>Log Work Entry';
+      };
+
       if (btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Saving Work Log...';
       }
 
+      var feedbackEl = document.getElementById('taskSubmitFeedback');
+      if (feedbackEl) feedbackEl.classList.add('d-none');
+
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function (res) {
-            if (btn) btn.disabled = false;
-            cancelTaskEdit();
             if (res && res.success) {
-              reloadUserTasks(true);
+              if (btn) btn.disabled = false;
+              cancelTaskEdit();
+              if (Array.isArray(res.tasks)) {
+                renderUserTasks(res.tasks);
+              } else {
+                reloadUserTasks(true);
+              }
+              if (feedbackEl) {
+                feedbackEl.className = 'small fw-semibold text-success mt-2';
+                feedbackEl.innerHTML = '<i class="fa-solid fa-circle-check me-1"></i>' +
+                  (wasEditingTask ? 'Work entry updated.' : 'Work entry saved! You can log additional projects or tasks below.');
+                setTimeout(function () {
+                  if (feedbackEl) feedbackEl.classList.add('d-none');
+                }, 4500);
+              }
               var adminView = document.getElementById('adminViewContainer');
               if (typeof loadAdminDashboardData === 'function' && adminView && adminView.style.display !== 'none') {
                 loadAdminDashboardData(true);
               }
-            } else if (res && res.message) {
-              alert('Error saving work log: ' + res.message);
+            } else {
+              restoreTaskSubmitButton(wasEditingTask);
+              alert('Error saving work log: ' + (res && res.message ? res.message : 'Unable to save work entry. Please try again.'));
             }
           })
           .withFailureHandler(function (err) {
-            if (btn) btn.disabled = false;
+            restoreTaskSubmitButton(wasEditingTask);
             alert('Server error while saving work log: ' + (err ? err.toString() : 'Unknown error'));
           })
           .logTaskEntry(payload);
@@ -4643,17 +4680,23 @@ window.google.script.run = {
       var formElem = document.getElementById('taskLogForm');
       if (formElem) formElem.reset();
 
+      var hiddenClient = document.getElementById('taskClientSelect');
+      if (hiddenClient) hiddenClient.value = '';
+
       var submitBtn = document.getElementById('submitTaskBtn');
-      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-plus-circle me-2"></i>Log Work Entry';
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-plus-circle me-2"></i>Log Work Entry';
+      }
 
       var cancelBtn = document.getElementById('cancelEditTaskBtn');
       if (cancelBtn) cancelBtn.classList.add('d-none');
 
-      // Re-apply default project (client auto-maps)
-      if (currentUser) {
+      // Re-apply default project (client auto-maps cleanly)
+      var projSelect = document.getElementById('taskProjectSelect');
+      if (currentUser && projSelect) {
         var defProj = currentUser.default_project || currentUser.project_name || '';
-        var projSelect = document.getElementById('taskProjectSelect');
-        if (projSelect && defProj) {
+        if (defProj) {
           var defClient = currentUser.default_client || currentUser.client_name || '';
           var normDefProj = defProj.toLowerCase().replace(/[\s_-]/g, '');
           var normDefClient = defClient.toLowerCase().replace(/[\s_-]/g, '');
@@ -4668,9 +4711,9 @@ window.google.script.run = {
             if (matchedResetIdx === -1 && cProj === normDefProj) matchedResetIdx = ci;
           }
           if (matchedResetIdx !== -1) projSelect.selectedIndex = matchedResetIdx;
-          onTaskProjectChange();
         }
       }
+      onTaskProjectChange();
     }
 
     // MINUTE TO HOUR CONVERSION & QUICK-APPLY HELPERS
@@ -4788,12 +4831,18 @@ window.google.script.run = {
                 syncUserShiftUI();
               }
             })
+            .withFailureHandler(function (err) {
+              console.warn('getActiveUserShiftState refresh error:', err);
+            })
             .getActiveUserShiftState(currentUser.emp_id);
         }
 
         google.script.run
           .withSuccessHandler(function (tasks) {
             renderUserTasks(tasks || []);
+          })
+          .withFailureHandler(function (err) {
+            console.warn('reloadUserTasks error:', err);
           })
           .getUserTodayTasks(currentUser.emp_id, activeShiftState ? activeShiftState.log_id : '');
       } else {
@@ -4883,25 +4932,17 @@ window.google.script.run = {
     // ADMIN DASHBOARD REAL-TIME DATA LOADER & AUTO-REFRESH
     // ==========================================
     var adminAutoRefreshInterval = null;
-    var adminSyncTickerInterval = null;
     var adminLastSyncTimestamp = null;
 
     function startAdminAutoRefresh() {
       stopAdminAutoRefresh();
-      var freqSelect = document.getElementById('adminSyncFreqSelect');
-      var seconds = freqSelect ? Number(freqSelect.value) : 30;
-
-      if (seconds > 0) {
-        adminAutoRefreshInterval = setInterval(function () {
-          var adminContainer = document.getElementById('adminViewContainer');
-          var analyticsSec = document.getElementById('adminAnalyticsSection');
-          if (adminContainer && adminContainer.style.display !== 'none' && (!analyticsSec || analyticsSec.style.display !== 'none')) {
-            loadAdminDashboardData(true);
-          }
-        }, seconds * 1000);
-      }
-
-      startAdminSyncTicker();
+      adminAutoRefreshInterval = setInterval(function () {
+        var adminContainer = document.getElementById('adminViewContainer');
+        var analyticsSec = document.getElementById('adminAnalyticsSection');
+        if (adminContainer && adminContainer.style.display !== 'none' && (!analyticsSec || analyticsSec.style.display !== 'none')) {
+          loadAdminDashboardData(true);
+        }
+      }, 30000);
     }
 
     function stopAdminAutoRefresh() {
@@ -4909,41 +4950,6 @@ window.google.script.run = {
         clearInterval(adminAutoRefreshInterval);
         adminAutoRefreshInterval = null;
       }
-      if (adminSyncTickerInterval) {
-        clearInterval(adminSyncTickerInterval);
-        adminSyncTickerInterval = null;
-      }
-    }
-
-    function onAdminSyncFreqChange() {
-      startAdminAutoRefresh();
-    }
-
-    function manualAdminSync() {
-      loadAdminDashboardData(true);
-    }
-
-    function startAdminSyncTicker() {
-      if (adminSyncTickerInterval) clearInterval(adminSyncTickerInterval);
-      adminSyncTickerInterval = setInterval(function () {
-        var elem = document.getElementById('adminLastSyncTime');
-        if (!elem) return;
-
-        if (!adminLastSyncTimestamp) {
-          elem.textContent = 'Just now';
-          return;
-        }
-
-        var elapsedSec = Math.floor((Date.now() - adminLastSyncTimestamp) / 1000);
-        if (elapsedSec < 5) {
-          elem.textContent = 'Just now';
-        } else if (elapsedSec < 60) {
-          elem.textContent = elapsedSec + 's ago';
-        } else {
-          var mins = Math.floor(elapsedSec / 60);
-          elem.textContent = mins + 'm ago';
-        }
-      }, 1000);
     }
 
     document.addEventListener('visibilitychange', function () {
@@ -5409,9 +5415,7 @@ window.google.script.run = {
         // KPI Scorecards
         var sum = data.summary;
         if (document.getElementById('adminTotalStaffVal')) document.getElementById('adminTotalStaffVal').textContent = sum.totalEmployees || 0;
-        if (document.getElementById('adminTotalStaff')) document.getElementById('adminTotalStaff').textContent = sum.totalEmployees || 0;
         if (document.getElementById('adminClockedInSub')) document.getElementById('adminClockedInSub').textContent = sum.clockedInCount || 0;
-        if (document.getElementById('adminClockedIn')) document.getElementById('adminClockedIn').textContent = sum.clockedInCount || 0;
         var notClockedEl = document.getElementById('adminNotClockedInVal');
         if (notClockedEl) {
           var notClockedCnt = (sum.notClockedInCount !== undefined && sum.notClockedInCount !== null)
@@ -5430,11 +5434,6 @@ window.google.script.run = {
           var leaveHrsVal = Number(sum.totalLeaveHours || sum.leaveHours || 0);
           document.getElementById('adminTotalLeaveHoursVal').textContent = leaveHrsVal.toFixed(1);
         }
-        if (document.getElementById('adminPL')) document.getElementById('adminPL').textContent = sum.plCount || 0;
-        if (document.getElementById('adminUL')) document.getElementById('adminUL').textContent = sum.ulCount || 0;
-        if (document.getElementById('adminHL')) document.getElementById('adminHL').textContent = sum.hlCount || 0;
-        if (document.getElementById('adminPerm')) document.getElementById('adminPerm').textContent = sum.permCount || 0;
-        if (document.getElementById('adminTotalPermHrs')) document.getElementById('adminTotalPermHrs').textContent = Number(sum.totalPermissionHours || 0).toFixed(2);
 
         // Net Shift Working Hours (1h break auto-deducted)
         var shiftHrs = Number(sum.totalShiftHours) || 0;
@@ -5443,10 +5442,6 @@ window.google.script.run = {
         // Total Available Production Hours (Avg HC x Shift Hrs)
         var availProd = Number(sum.totalAvailableProductionHours || (data.summaryTable && data.summaryTable.total ? data.summaryTable.total.totalAvailableProdHrs : 0)) || 0;
         if (document.getElementById('adminTotalAvailProdHours')) document.getElementById('adminTotalAvailProdHours').textContent = availProd.toFixed(2) + 'h';
-
-        // Work Log Hours & Categories
-        var taskHrs = Number(sum.totalLoggedHours || sum.totalTaskHours) || 0;
-        if (document.getElementById('adminTotalTaskHours')) document.getElementById('adminTotalTaskHours').textContent = taskHrs.toFixed(2) + ' hrs';
 
         var prodHrs = Number(sum.productionHours) || 0;
         if (document.getElementById('adminProductionHours')) document.getElementById('adminProductionHours').textContent = prodHrs.toFixed(2) + 'h';
@@ -5458,12 +5453,6 @@ window.google.script.run = {
         // Non-Productive Hours (Meeting + Training + Downtime/Idle)
         var nonProdHrs = Number((sum.meetingHours || 0) + (sum.trainingHours || 0) + (sum.downtimeIdleHours || 0));
         if (document.getElementById('adminMeetingNonProdHours')) document.getElementById('adminMeetingNonProdHours').textContent = nonProdHrs.toFixed(2) + 'h';
-
-        var meetHrs = Number(sum.meetingHours) || 0;
-        if (document.getElementById('adminMeetingHours')) document.getElementById('adminMeetingHours').textContent = meetHrs.toFixed(2) + ' hrs';
-
-        var trainDownHrs = Number((sum.trainingHours || 0) + (sum.downtimeIdleHours || 0));
-        if (document.getElementById('adminTrainingDowntimeHours')) document.getElementById('adminTrainingDowntimeHours').textContent = trainDownHrs.toFixed(2) + ' hrs';
 
         // Render Executive Productivity & Headcount Summary Table (#adminRefSummaryTableBody & #adminRefSummaryTableFoot)
         var refTbody = document.getElementById('adminRefSummaryTableBody');
@@ -6397,7 +6386,7 @@ window.google.script.run = {
         return;
       }
 
-      var nameElem = document.getElementById('inspectionEmpName') || document.getElementById('inspectEmpName');
+      var nameElem = document.getElementById('inspectionEmpName');
       if (nameElem) nameElem.textContent = emp.emp_name;
       var idTeamElem = document.getElementById('inspectionEmpIdTeam');
       if (idTeamElem) idTeamElem.textContent = emp.emp_id + ' • ' + (emp.team || 'Annotation') + ' • ' + (emp.work_mode || 'Office');
@@ -6416,8 +6405,8 @@ window.google.script.run = {
         `;
       }
 
-      var tbody = document.getElementById('inspectionWorkLogsTableBody') || document.getElementById('empWorkLogsInspectionModalBody');
-      var tfoot = document.getElementById('inspectionWorkLogsTableFoot') || document.getElementById('empWorkLogsInspectionModalFoot');
+      var tbody = document.getElementById('inspectionWorkLogsTableBody');
+      var tfoot = document.getElementById('inspectionWorkLogsTableFoot');
       if (!tbody) return;
       tbody.innerHTML = '';
       if (tfoot) tfoot.innerHTML = '';
@@ -6507,8 +6496,11 @@ window.google.script.run = {
       }
 
       var dateElem = document.getElementById('adminManualDate');
+      var rosterDate = document.getElementById('rosterFilterDate');
       var filterDate = document.getElementById('adminFilterDate');
-      if (dateElem) dateElem.value = filterDate ? filterDate.value : getLocalTodayIso();
+      if (dateElem) {
+        dateElem.value = (rosterDate && rosterDate.value) ? rosterDate.value : (filterDate && filterDate.value ? filterDate.value : getLocalTodayIso());
+      }
 
       // Auto-sync shift dropdown based on selected associate
       onAdminManualEmpChange();
@@ -7517,12 +7509,16 @@ window.google.script.run = {
 
     function quickToggleScheduleStatus(empId, statusType) {
       if (!empId) return;
+      var rosterDateEl = document.getElementById('rosterFilterDate');
       var dateInput = document.getElementById('adminFilterDate');
-      var targetDate = (dateInput && dateInput.value) ? dateInput.value : getLocalTodayIso();
+      var targetDate = (rosterDateEl && rosterDateEl.value) ? rosterDateEl.value : ((dateInput && dateInput.value) ? dateInput.value : getLocalTodayIso());
 
-      var emp = (adminDataCache && adminDataCache.employeeStatusList) ? adminDataCache.employeeStatusList.find(function (e) {
+      var activePool = (Array.isArray(currentDisplayedRosterList) && currentDisplayedRosterList.length > 0)
+        ? currentDisplayedRosterList
+        : ((adminDataCache && adminDataCache.employeeStatusList) ? adminDataCache.employeeStatusList : []);
+      var emp = activePool.find(function (e) {
         return String(e.emp_id).trim().toUpperCase() === String(empId).trim().toUpperCase();
-      }) : null;
+      }) || null;
 
       var currentStatus = emp ? String(emp.attendance_status || emp.shift_status || '').toUpperCase() : '';
       var isCurrent = (currentStatus === statusType.toUpperCase());
@@ -7658,269 +7654,6 @@ window.google.script.run = {
 
 
 
-    // ==========================================
-    // ADMIN DASHBOARD COLUMN & CONDITION FILTERING ENGINE
-    // ==========================================
-    var adminColFilters = {}; // Key: colIdx (0..12), Value: { condition: 'none'|'contains'|..., condValue: '', selectedValues: [...] }
-    var adminColSort = { colIdx: null, dir: null }; // dir: 'asc'|'desc'|null
-    var currentActiveColIdx = null;
-
-    var ADMIN_COL_NAMES = [
-      "EMPLOYEE", "TEAM / MODE", "SHIFT TIMINGS", "BREAK MINS", "PERM (HRS)",
-      "NET WORKED", "EARNED HRS", "LEAKAGE HRS", "IDLE HRS", "BLOCKED HRS",
-      "BENCH HRS", "STATUS", "ACTION"
-    ];
-
-    function getAdminColRawValue(emp, colIdx) {
-      if (!emp) return '';
-      var isLeaveRow = (['PL', 'UL', 'HL', 'ABSENT', 'LEAVE_CLOSED'].indexOf(String(emp.attendance_status || '').toUpperCase()) !== -1 || String(emp.shift_status || '').toUpperCase() === 'LEAVE_CLOSED');
-      var realEmpPermHrs = isLeaveRow ? 0 : Number(emp.permission_hours || 0);
-
-      switch (Number(colIdx)) {
-        case 0: // EMPLOYEE
-          return (emp.emp_name || '') + ' ' + (emp.emp_id || '') + ' ' + (emp.email || '');
-        case 1: // TEAM / MODE
-          return (emp.team || '') + ' ' + (emp.work_mode || '');
-        case 2: // SHIFT TIMINGS
-          return (emp.shift_start_time || '--:--') + ' - ' + (emp.shift_end_time || '--:--');
-        case 3: // BREAK MINS
-          return Number(emp.total_break_minutes || 0);
-        case 4: // PERM (HRS)
-          return realEmpPermHrs;
-        case 5: // NET WORKED
-          return Number(emp.total_shift_hours || 0);
-        case 6: // EARNED HRS
-          return Number(emp.earned_hours || 0);
-        case 7: // LEAKAGE HRS
-          return Number(emp.leakage_hours || 0);
-        case 8: // IDLE HRS
-          return Number(emp.idle_hours || 0);
-        case 9: // BLOCKED HRS
-          return Number(emp.blocked_hours || 0);
-        case 10: // BENCH HRS
-          return Number(emp.bench_hours || 0);
-        case 11: // STATUS
-          return emp.attendance_status || String(emp.shift_status || '').replace(/_/g, ' ');
-        case 12: // ACTION
-          var tCount = emp.tasks_count || (emp.tasks ? emp.tasks.length : 0);
-          var actionTags = [];
-          if (tCount > 0) {
-            actionTags.push('Has Tasks');
-            actionTags.push('Tasks (' + tCount + ')');
-          } else {
-            actionTags.push('No Tasks');
-            actionTags.push('0 Tasks');
-          }
-          actionTags.push('Break Timeline');
-          actionTags.push('Mark Leave');
-          return actionTags.join(' | ');
-        default:
-          return '';
-      }
-    }
-
-    function getAdminColDisplayValue(emp, colIdx) {
-      if (!emp) return '';
-      var isLeaveRow = (['PL', 'UL', 'HL', 'ABSENT', 'LEAVE_CLOSED'].indexOf(String(emp.attendance_status || '').toUpperCase()) !== -1 || String(emp.shift_status || '').toUpperCase() === 'LEAVE_CLOSED');
-      var realEmpPermHrs = isLeaveRow ? 0 : Number(emp.permission_hours || 0);
-
-      switch (Number(colIdx)) {
-        case 0: // EMPLOYEE
-          return emp.emp_name ? emp.emp_name + ' (' + emp.emp_id + ')' : (emp.emp_id || 'Unknown');
-        case 1: // TEAM / MODE
-          return (emp.team || 'Unassigned') + ' • ' + (emp.work_mode || 'N/A');
-        case 2: // SHIFT TIMINGS
-          return (emp.shift_start_time || '--:--') + ' - ' + (emp.shift_end_time || '--:--');
-        case 3: // BREAK MINS
-          return Number(emp.total_break_minutes || 0) + ' mins';
-        case 4: // PERM (HRS)
-          return realEmpPermHrs.toFixed(2) + ' hrs';
-        case 5: // NET WORKED
-          return Number(emp.total_shift_hours || 0).toFixed(2) + ' hrs';
-        case 6: // EARNED HRS
-          return Number(emp.earned_hours || 0).toFixed(2) + ' hrs';
-        case 7: // LEAKAGE HRS
-          return Number(emp.leakage_hours || 0).toFixed(2) + ' hrs';
-        case 8: // IDLE HRS
-          return Number(emp.idle_hours || 0).toFixed(2) + ' hrs';
-        case 9: // BLOCKED HRS
-          return Number(emp.blocked_hours || 0).toFixed(2) + ' hrs';
-        case 10: // BENCH HRS
-          return Number(emp.bench_hours || 0).toFixed(2) + ' hrs';
-        case 11: // STATUS
-          return emp.attendance_status || String(emp.shift_status || '').replace(/_/g, ' ');
-        case 12: // ACTION
-          var tCount = emp.tasks_count || (emp.tasks ? emp.tasks.length : 0);
-          return tCount > 0 ? 'Has Tasks (' + tCount + ')' : 'No Tasks (0)';
-        default:
-          return '';
-      }
-    }
-
-    function toggleColumnFilterPopover(event, colIdx) {
-      try {
-        if (typeof adminColFilters === 'undefined' || !adminColFilters) {
-          adminColFilters = {};
-        }
-        if (typeof adminColSort === 'undefined' || !adminColSort) {
-          adminColSort = { colIdx: null, dir: null };
-        }
-        if (typeof ADMIN_COL_NAMES === 'undefined' || !ADMIN_COL_NAMES) {
-          ADMIN_COL_NAMES = [
-            "EMPLOYEE", "TEAM / MODE", "SHIFT TIMINGS", "BREAK MINS", "PERM (HRS)",
-            "NET WORKED", "EARNED HRS", "LEAKAGE HRS", "IDLE HRS", "BLOCKED HRS",
-            "BENCH HRS", "STATUS", "ACTION"
-          ];
-        }
-
-        var evt = event || window.event;
-        if (evt) {
-          if (typeof evt.preventDefault === 'function') evt.preventDefault();
-          if (typeof evt.stopPropagation === 'function') evt.stopPropagation();
-        }
-
-        var popover = document.getElementById('colFilterPopover');
-        if (!popover) return;
-
-        // Move to document.body to avoid offsetParent shift and clipping issues
-        if (popover.parentElement !== document.body) {
-          document.body.appendChild(popover);
-        }
-
-        if (currentActiveColIdx === colIdx && !popover.classList.contains('d-none')) {
-          closeColumnFilterPopover();
-          return;
-        }
-
-        currentActiveColIdx = colIdx;
-        var colName = ADMIN_COL_NAMES[colIdx] || ('Column ' + colIdx);
-
-        var titleElem = document.getElementById('colFilterPopoverTitle');
-        if (titleElem) {
-          titleElem.innerHTML = '<i class="fa-solid fa-filter me-1 text-primary"></i>Filter: ' + colName;
-        }
-
-        var existingFilter = adminColFilters[colIdx] || { condition: 'none', condValue: '', selectedValues: null };
-
-        var condSelect = document.getElementById('colFilterConditionSelect');
-        if (condSelect) condSelect.value = existingFilter.condition || 'none';
-
-        var condValInput = document.getElementById('colFilterCondValueInput');
-        if (condValInput) condValInput.value = existingFilter.condValue || '';
-        onColFilterConditionChange();
-
-        populateColChecklist(colIdx, existingFilter.selectedValues);
-
-        var btnAsc = document.getElementById('btnSortAsc');
-        var btnDesc = document.getElementById('btnSortDesc');
-        if (btnAsc) btnAsc.className = (adminColSort.colIdx === colIdx && adminColSort.dir === 'asc') ? 'btn btn-xs btn-primary flex-fill text-nowrap py-1' : 'btn btn-xs btn-outline-secondary flex-fill text-nowrap py-1';
-        if (btnDesc) btnDesc.className = (adminColSort.colIdx === colIdx && adminColSort.dir === 'desc') ? 'btn btn-xs btn-primary flex-fill text-nowrap py-1' : 'btn btn-xs btn-outline-secondary flex-fill text-nowrap py-1';
-
-        var btn = null;
-        if (evt) {
-          btn = evt.currentTarget || evt.target;
-        }
-        if (!btn) {
-          btn = document.getElementById('colFilterIcon-' + colIdx);
-        }
-        if (btn && btn.tagName === 'I') {
-          btn = btn.parentElement;
-        }
-
-        var rect = (btn && typeof btn.getBoundingClientRect === 'function') ? btn.getBoundingClientRect() : null;
-        if (!rect) {
-          var iconEl = document.getElementById('colFilterIcon-' + colIdx);
-          if (iconEl && typeof iconEl.getBoundingClientRect === 'function') {
-            rect = iconEl.getBoundingClientRect();
-          }
-        }
-        if (!rect) {
-          rect = { left: 100, bottom: 200, top: 150 };
-        }
-
-        var scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
-        var scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-
-        var popoverWidth = 285;
-        var leftPos = rect.left + scrollLeft;
-        if (leftPos + popoverWidth > window.innerWidth - 10) {
-          leftPos = window.innerWidth - popoverWidth - 15;
-        }
-
-        popover.style.left = Math.max(10, leftPos) + 'px';
-        popover.style.top = (rect.bottom + scrollTop + 4) + 'px';
-        popover.classList.remove('d-none');
-      } catch (err) {
-        console.error('toggleColumnFilterPopover error:', err);
-        alert('Could not open filter popover: ' + (err.message || err));
-      }
-    }
-
-    function closeColumnFilterPopover() {
-      var popover = document.getElementById('colFilterPopover');
-      if (popover) popover.classList.add('d-none');
-      currentActiveColIdx = null;
-    }
-
-    function onColFilterConditionChange() {
-      var condSelect = document.getElementById('colFilterConditionSelect');
-      var valBox = document.getElementById('colFilterCondValueBox');
-      if (!condSelect || !valBox) return;
-
-      var val = condSelect.value;
-      if (val === 'none' || val === 'is_empty' || val === 'is_not_empty') {
-        valBox.classList.add('d-none');
-      } else {
-        valBox.classList.remove('d-none');
-      }
-    }
-
-    function populateColChecklist(colIdx, selectedArr) {
-      var container = document.getElementById('colFilterChecklistContainer');
-      if (!container) return;
-      container.innerHTML = '';
-
-      if (!adminDataCache || !adminDataCache.employeeStatusList) {
-        container.innerHTML = '<div class="text-muted small py-2 text-center">No distinct data values</div>';
-        return;
-      }
-
-      var allList = adminDataCache.employeeStatusList || [];
-      var uniqueVals = [];
-
-      allList.forEach(function (emp) {
-        var disp = getAdminColDisplayValue(emp, colIdx);
-        var cleanVal = (disp === null || disp === undefined) ? '' : String(disp).trim();
-        if (uniqueVals.indexOf(cleanVal) === -1) {
-          uniqueVals.push(cleanVal);
-        }
-      });
-
-      uniqueVals.sort(function (a, b) {
-        var numA = parseFloat(a);
-        var numB = parseFloat(b);
-        if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
-        return String(a).localeCompare(String(b));
-      });
-
-      if (uniqueVals.length === 0) {
-        container.innerHTML = '<div class="text-muted small py-2 text-center">No distinct data values</div>';
-        return;
-      }
-
-      uniqueVals.forEach(function (valStr, idx) {
-        var isChecked = (!selectedArr || selectedArr.indexOf(valStr) !== -1);
-        var displayLabel = valStr === '' ? '(Blanks)' : valStr;
-        var div = document.createElement('div');
-        div.className = 'form-check col-val-item';
-        div.innerHTML = `
-          <input class="form-check-input col-val-checkbox" type="checkbox" value="${escapeHtmlAttr(valStr)}" id="colValCheck_${idx}" ${isChecked ? 'checked' : ''}>
-          <label class="form-check-label" for="colValCheck_${idx}">${escapeHtml(displayLabel)}</label>
-        `;
-        container.appendChild(div);
-      });
-    }
-
     function escapeHtmlAttr(str) {
       if (str === null || str === undefined) return '';
       return String(str)
@@ -7934,284 +7667,6 @@ window.google.script.run = {
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function filterColChecklistSearch() {
-      var searchInput = document.getElementById('colFilterValSearchInput');
-      var q = searchInput ? searchInput.value.toLowerCase().trim() : '';
-      var items = document.querySelectorAll('#colFilterChecklistContainer .col-val-item');
-      items.forEach(function (item) {
-        var txt = item.textContent.toLowerCase();
-        if (txt.indexOf(q) !== -1) {
-          item.classList.remove('d-none');
-        } else {
-          item.classList.add('d-none');
-        }
-      });
-    }
-
-    function toggleSelectAllColValues(selectAll) {
-      var checkboxes = document.querySelectorAll('#colFilterChecklistContainer .col-val-checkbox');
-      checkboxes.forEach(function (cb) {
-        var parentItem = cb.closest('.col-val-item');
-        if (!parentItem || !parentItem.classList.contains('d-none')) {
-          cb.checked = selectAll;
-        }
-      });
-    }
-
-    function applyCurrentColumnFilter() {
-      if (typeof adminColFilters === 'undefined' || !adminColFilters) adminColFilters = {};
-      if (typeof adminColSort === 'undefined' || !adminColSort) adminColSort = { colIdx: null, dir: null };
-
-      if (currentActiveColIdx === null) return;
-      var colIdx = currentActiveColIdx;
-
-      var condSelect = document.getElementById('colFilterConditionSelect');
-      var condValInput = document.getElementById('colFilterCondValueInput');
-      var cond = condSelect ? condSelect.value : 'none';
-      var condVal = condValInput ? condValInput.value : '';
-
-      var checkboxes = document.querySelectorAll('#colFilterChecklistContainer .col-val-checkbox');
-      var selectedValues = [];
-      var totalValueCount = checkboxes.length;
-
-      checkboxes.forEach(function (cb) {
-        if (cb.checked) selectedValues.push(cb.value);
-      });
-
-      if (cond === 'none' && selectedValues.length === totalValueCount) {
-        delete adminColFilters[colIdx];
-      } else {
-        adminColFilters[colIdx] = {
-          condition: cond,
-          condValue: condVal,
-          selectedValues: selectedValues,
-          totalValueCount: totalValueCount
-        };
-      }
-
-      closeColumnFilterPopover();
-      updateColFilterHeaderUI();
-      if (adminDataCache) {
-        renderAdminDashboard(adminDataCache);
-      }
-    }
-
-    function clearCurrentColumnFilter() {
-      if (typeof adminColFilters === 'undefined' || !adminColFilters) adminColFilters = {};
-      if (currentActiveColIdx === null) return;
-      var colIdx = currentActiveColIdx;
-      delete adminColFilters[colIdx];
-      closeColumnFilterPopover();
-      updateColFilterHeaderUI();
-      if (adminDataCache) {
-        renderAdminDashboard(adminDataCache);
-      }
-    }
-
-    function clearAllColumnFilters() {
-      adminColFilters = {};
-      adminColSort = { colIdx: null, dir: null };
-      closeColumnFilterPopover();
-      updateColFilterHeaderUI();
-      if (adminDataCache) {
-        renderAdminDashboard(adminDataCache);
-      }
-    }
-
-    function sortCurrentColumn(dir) {
-      if (typeof adminColSort === 'undefined' || !adminColSort) adminColSort = { colIdx: null, dir: null };
-      if (currentActiveColIdx === null) return;
-      var colIdx = currentActiveColIdx;
-      if (dir === null) {
-        adminColSort = { colIdx: null, dir: null };
-      } else {
-        adminColSort = { colIdx: colIdx, dir: dir };
-      }
-
-      var btnAsc = document.getElementById('btnSortAsc');
-      var btnDesc = document.getElementById('btnSortDesc');
-      if (btnAsc) btnAsc.className = (dir === 'asc') ? 'btn btn-xs btn-primary flex-fill text-nowrap py-1' : 'btn btn-xs btn-outline-secondary flex-fill text-nowrap py-1';
-      if (btnDesc) btnDesc.className = (dir === 'desc') ? 'btn btn-xs btn-primary flex-fill text-nowrap py-1' : 'btn btn-xs btn-outline-secondary flex-fill text-nowrap py-1';
-
-      applyCurrentColumnFilter();
-    }
-
-    function updateColFilterHeaderUI() {
-      if (typeof adminColFilters === 'undefined' || !adminColFilters) {
-        adminColFilters = {};
-      }
-      if (typeof adminColSort === 'undefined' || !adminColSort) {
-        adminColSort = { colIdx: null, dir: null };
-      }
-
-      var activeFilterCount = Object.keys(adminColFilters || {}).length;
-      var clearBtn = document.getElementById('adminClearColFiltersBtn');
-      var countBadge = document.getElementById('activeColFilterCount');
-
-      if (clearBtn) {
-        if (activeFilterCount > 0 || (adminColSort && adminColSort.colIdx !== null)) {
-          clearBtn.classList.remove('d-none');
-          if (countBadge) countBadge.textContent = activeFilterCount + ((adminColSort && adminColSort.colIdx !== null) ? ' + Sort' : '');
-        } else {
-          clearBtn.classList.add('d-none');
-        }
-      }
-
-      for (var i = 0; i <= 12; i++) {
-        var icon = document.getElementById('colFilterIcon-' + i);
-        var btn = icon ? icon.closest('.col-filter-btn') : null;
-        if (!icon) continue;
-
-        var isFiltered = !!adminColFilters[i];
-        var isSorted = (adminColSort && adminColSort.colIdx === i);
-
-        if (isFiltered) {
-          icon.className = 'fa-solid fa-filter text-white';
-          if (btn) btn.classList.add('col-filter-active');
-        } else if (isSorted) {
-          icon.className = (adminColSort && adminColSort.dir === 'asc') ? 'fa-solid fa-sort-up text-primary fw-bold' : 'fa-solid fa-sort-down text-primary fw-bold';
-          if (btn) btn.classList.remove('col-filter-active');
-        } else {
-          icon.className = (i === 12) ? 'fa-solid fa-filter text-primary' : 'fa-solid fa-filter';
-          if (btn) btn.classList.remove('col-filter-active');
-        }
-      }
-    }
-
-    document.addEventListener('click', function (e) {
-      var popover = document.getElementById('colFilterPopover');
-      if (popover && !popover.classList.contains('d-none')) {
-        if (!popover.contains(e.target) && !e.target.closest('.col-filter-btn')) {
-          closeColumnFilterPopover();
-        }
-      }
-    });
-
-    function getFilteredAdminStaffList() {
-      if (typeof adminColFilters === 'undefined' || !adminColFilters) adminColFilters = {};
-      if (typeof adminColSort === 'undefined' || !adminColSort) adminColSort = { colIdx: null, dir: null };
-
-      if (!adminDataCache || !adminDataCache.employeeStatusList || !Array.isArray(adminDataCache.employeeStatusList)) return [];
-      var allList = adminDataCache.employeeStatusList || [];
-
-      var currentStatusFilter = document.getElementById('adminFilterStatus') ? document.getElementById('adminFilterStatus').value : 'ALL';
-      var clientElem = document.getElementById('adminFilterClient');
-      var selectedClient = clientElem ? clientElem.value : 'ALL';
-      var projElem = document.getElementById('adminFilterProject');
-      var selectedProject = projElem ? projElem.value : 'ALL';
-
-      var statusFilterClean = String(currentStatusFilter || 'ALL').trim().toUpperCase();
-      var clientFilterClean = String(selectedClient || 'ALL').trim().toUpperCase();
-      var projectFilterClean = String(selectedProject || 'ALL').trim().toUpperCase();
-
-      var list = allList.filter(function (emp) {
-        if (!emp) return false;
-        var sStatus = String(emp.shift_status || '').toUpperCase();
-        var aStatus = String(emp.attendance_status || '').toUpperCase();
-        var isLeave = (sStatus === 'LEAVE_CLOSED' || ['PL', 'UL', 'HL', 'PERMISSION', 'OD'].indexOf(aStatus) !== -1 || (aStatus !== 'PRESENT' && aStatus !== 'NOT_CLOCKED_IN' && aStatus !== ''));
-
-        // 1. Shift Status Matching
-        if (statusFilterClean !== 'ALL') {
-          if ((statusFilterClean === 'CLOCKED_IN_TODAY' || statusFilterClean === 'OPEN') && (sStatus !== 'OPEN' && sStatus !== 'ON_BREAK' && sStatus !== 'CLOSED' && aStatus !== 'PRESENT')) return false;
-          if (statusFilterClean === 'ON_BREAK' && sStatus !== 'ON_BREAK') return false;
-          if (statusFilterClean === 'NOT_CLOCKED_IN') {
-            if (isLeave || (sStatus && sStatus !== 'NOT_CLOCKED_IN')) return false;
-          }
-          if (statusFilterClean === 'LEAVE_CLOSED' && !isLeave) return false;
-        }
-
-        // 2. Client Filter Matching
-        if (clientFilterClean !== 'ALL' && clientFilterClean !== '') {
-          var empClient = String(emp.default_client || emp.client || '').toUpperCase();
-          var taskClientMatch = Array.isArray(emp.tasks) && emp.tasks.some(function (t) { return t && String(t.active_client || t.client || '').toUpperCase() === clientFilterClean; });
-          if (empClient !== clientFilterClean && !taskClientMatch) return false;
-        }
-
-        // 3. Project Filter Matching
-        if (projectFilterClean !== 'ALL' && projectFilterClean !== '') {
-          var empProj = String(emp.default_project || emp.project || '').toUpperCase();
-          var taskProjMatch = Array.isArray(emp.tasks) && emp.tasks.some(function (t) { return t && String(t.active_project || t.project || '').toUpperCase() === projectFilterClean; });
-          if (empProj !== projectFilterClean && !taskProjMatch) return false;
-        }
-
-        // 4. Column Condition & Value Checkbox Filters Matching
-        if (adminColFilters) {
-          for (var colIdxStr in adminColFilters) {
-            if (!adminColFilters.hasOwnProperty(colIdxStr)) continue;
-            var cFilter = adminColFilters[colIdxStr];
-            if (!cFilter) continue;
-
-            var cIdx = Number(colIdxStr);
-            var rawVal = getAdminColRawValue(emp, cIdx);
-            var dispVal = getAdminColDisplayValue(emp, cIdx);
-
-            // a) Condition Filter
-            if (cFilter.condition && cFilter.condition !== 'none') {
-              var cond = cFilter.condition;
-              var condVal = String(cFilter.condValue || '').trim().toLowerCase();
-              var strVal = String(rawVal || '').toLowerCase();
-              var numVal = Number(rawVal);
-              var numCondVal = Number(condVal);
-
-              if (cond === 'is_empty') {
-                if (rawVal !== '' && rawVal !== null && rawVal !== undefined && rawVal !== 0 && rawVal !== '0.00 hrs' && rawVal !== '0 mins') {
-                  return false;
-                }
-              } else if (cond === 'is_not_empty') {
-                if (rawVal === '' || rawVal === null || rawVal === undefined || rawVal === 0) return false;
-              } else if (cond === 'contains') {
-                if (strVal.indexOf(condVal) === -1) return false;
-              } else if (cond === 'not_contains') {
-                if (strVal.indexOf(condVal) !== -1) return false;
-              } else if (cond === 'starts_with') {
-                if (strVal.indexOf(condVal) !== 0) return false;
-              } else if (cond === 'ends_with') {
-                if (!strVal.endsWith(condVal)) return false;
-              } else if (cond === 'equals') {
-                if (strVal !== condVal) return false;
-              } else if (cond === 'gt') {
-                if (isNaN(numVal) || isNaN(numCondVal) || numVal <= numCondVal) return false;
-              } else if (cond === 'gte') {
-                if (isNaN(numVal) || isNaN(numCondVal) || numVal < numCondVal) return false;
-              } else if (cond === 'lt') {
-                if (isNaN(numVal) || isNaN(numCondVal) || numVal >= numCondVal) return false;
-              } else if (cond === 'lte') {
-                if (isNaN(numVal) || isNaN(numCondVal) || numVal > numCondVal) return false;
-              } else if (cond === 'num_eq') {
-                if (isNaN(numVal) || isNaN(numCondVal) || numVal !== numCondVal) return false;
-              }
-            }
-
-            // b) Value Checklist Filter
-            if (cFilter.selectedValues && Array.isArray(cFilter.selectedValues) && cFilter.totalValueCount && cFilter.selectedValues.length < cFilter.totalValueCount) {
-              if (cFilter.selectedValues.indexOf(dispVal) === -1) {
-                return false;
-              }
-            }
-          }
-        }
-
-        return true;
-      });
-
-      // 5. Column Sorting
-      if (adminColSort && adminColSort.colIdx !== null && adminColSort.dir) {
-        var sColIdx = adminColSort.colIdx;
-        var sDir = adminColSort.dir === 'desc' ? -1 : 1;
-        list.sort(function (a, b) {
-          var valA = getAdminColRawValue(a, sColIdx);
-          var valB = getAdminColRawValue(b, sColIdx);
-          if (typeof valA === 'number' && typeof valB === 'number') {
-            return (valA - valB) * sDir;
-          } else {
-            return String(valA || '').localeCompare(String(valB || '')) * sDir;
-          }
-        });
-      }
-
-      return list;
     }
 
     function escapeCsvCell(val) {
@@ -8433,324 +7888,6 @@ window.google.script.run = {
       }
     }
 
-    // =========================================================================
-    // END OF DAY (EOD) OPERATIONS REPORT GENERATOR CONTROLLER
-    // =========================================================================
-    var eodRawReportText = '';
-
-    function openEodReportModal() {
-      if (!adminDataCache || !adminDataCache.summary) {
-        alert("Please wait for live monitor data to finish syncing, or click 'Sync Now'.");
-        return;
-      }
-
-      var sum = adminDataCache.summary || {};
-      var staffList = adminDataCache.employeeStatusList || [];
-      var targetDate = adminDataCache.targetDate || (document.getElementById('adminFilterDate') ? document.getElementById('adminFilterDate').value : getLocalTodayIso());
-      var clientFilter = document.getElementById('adminFilterClient') ? document.getElementById('adminFilterClient').value : 'ALL';
-      var projectFilter = document.getElementById('adminFilterProject') ? document.getElementById('adminFilterProject').value : 'ALL';
-
-      // 1. Calculate Floor Metrics
-      var totalStaff = Number(sum.totalEmployees) || staffList.length || 0;
-      var clockedIn = Number(sum.clockedInCount) || 0;
-      var presentPct = totalStaff > 0 ? Math.round((clockedIn / totalStaff) * 100) : 0;
-      var leaveCount = Number(sum.leaveCount) || 0;
-      var shrinkPct = Number(sum.shrinkageRate) || (totalStaff > 0 ? ((leaveCount / totalStaff) * 100) : 0);
-
-      var pl = Number(sum.plCount) || 0;
-      var ul = Number(sum.ulCount) || 0;
-      var hl = Number(sum.hlCount) || 0;
-      var perm = Number(sum.permCount) || 0;
-      var permHrs = Number(sum.totalPermissionHours) || 0;
-
-      var netWorked = Number(sum.totalLoggedHours) || 0;
-      var grossTask = Number(sum.totalTaskHours) || 0;
-      var earnedHrs = Number(sum.totalEarnedHours) || 0;
-      var leakageHrs = Number(sum.totalLeakageHours) || 0;
-      var benchHrs = Number(sum.totalBenchHours) || 0;
-      var idleHrs = Number(sum.totalIdleHours) || 0;
-      var overallSpeed = Number(sum.overallSpeedPct) || (grossTask > 0 ? Math.round((earnedHrs / grossTask) * 100) : 100);
-
-      // Populate Header & Metric Tiles
-      if (document.getElementById('eodReportSubtitle')) {
-        document.getElementById('eodReportSubtitle').textContent = 'Target Date: ' + targetDate + ' | Generated at ' + new Date().toLocaleTimeString();
-      }
-      if (document.getElementById('eodHeaderDetails')) {
-        document.getElementById('eodHeaderDetails').textContent = 'Date: ' + targetDate + ' | Client Filter: ' + clientFilter + ' | Project Filter: ' + projectFilter;
-      }
-
-      var healthBadge = document.getElementById('eodHealthBadge');
-      if (healthBadge) {
-        if (shrinkPct > 20 || (grossTask > 0 && overallSpeed < 75)) {
-          healthBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle fs-6 px-3 py-1 fw-bold';
-          healthBadge.innerHTML = '⚠️ Health: Attention Needed (High Shrinkage / Low Speed)';
-        } else if (shrinkPct > 12 || (grossTask > 0 && overallSpeed < 85)) {
-          healthBadge.className = 'badge bg-warning-subtle text-dark border border-warning-subtle fs-6 px-3 py-1 fw-bold';
-          healthBadge.innerHTML = '⚡ Health: Moderate';
-        } else {
-          healthBadge.className = 'badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-1 fw-bold';
-          healthBadge.innerHTML = '✅ Health: Healthy / Normal';
-        }
-      }
-
-      if (document.getElementById('eodTotalStaff')) document.getElementById('eodTotalStaff').textContent = totalStaff;
-      if (document.getElementById('eodClockedIn')) document.getElementById('eodClockedIn').textContent = clockedIn;
-      if (document.getElementById('eodPresentPct')) document.getElementById('eodPresentPct').textContent = presentPct + '%';
-      if (document.getElementById('eodShrinkagePct')) document.getElementById('eodShrinkagePct').textContent = shrinkPct.toFixed(2) + '%';
-      if (document.getElementById('eodLeaveCount')) document.getElementById('eodLeaveCount').textContent = leaveCount;
-      if (document.getElementById('eodNetWorked')) document.getElementById('eodNetWorked').textContent = netWorked.toFixed(2) + ' hrs';
-      if (document.getElementById('eodEarnedHrs')) document.getElementById('eodEarnedHrs').textContent = earnedHrs.toFixed(2);
-      if (document.getElementById('eodBenchHrs')) document.getElementById('eodBenchHrs').textContent = benchHrs.toFixed(2) + ' hrs';
-      if (document.getElementById('eodLeakageHrs')) document.getElementById('eodLeakageHrs').textContent = leakageHrs.toFixed(2) + ' hrs';
-
-      // 2. Compute Project-wise Summary Table
-      var projMap = {};
-      staffList.forEach(function (e) {
-        if (!e) return;
-        var tasks = e.tasks || [];
-        if (tasks.length > 0) {
-          tasks.forEach(function (t) {
-            var cName = String(t.active_client || t.client || e.default_client || 'iMerit').trim();
-            var pName = String(t.active_project || t.project || e.default_project || 'General').trim();
-            var key = cName + ' - ' + pName;
-
-            var tAct = Number(t.actual_worked_hours) || 0;
-            var tActType = String(t.activity_type || '').toLowerCase();
-            var tEarn = Number(t.productive_hours || t.earned_hours || (tActType === 'production' || tActType === 'support' ? tAct : 0)) || 0;
-            var tBench = Number(t.bench_hours || (tActType.indexOf('training') !== -1 ? tAct : 0)) || 0;
-            var tIdle = Number(t.idle_hours || (tActType === 'idle' ? tAct : 0)) || 0;
-
-            if (!projMap[key]) {
-              projMap[key] = { client: cName, project: pName, staffSet: {}, worked: 0, earned: 0, bench: 0, idle: 0 };
-            }
-            projMap[key].staffSet[e.emp_id] = true;
-            projMap[key].worked += tAct;
-            projMap[key].earned += tEarn;
-            projMap[key].bench += tBench;
-            projMap[key].idle += tIdle;
-          });
-        } else {
-          // Employee clocked in but no tasks yet
-          var cName = String(e.default_client || e.client || 'iMerit').trim();
-          var pName = String(e.default_project || e.project || 'General').trim();
-          var key = cName + ' - ' + pName;
-          if (!projMap[key]) {
-            projMap[key] = { client: cName, project: pName, staffSet: {}, worked: 0, earned: 0, bench: 0, idle: 0 };
-          }
-          projMap[key].staffSet[e.emp_id] = true;
-        }
-      });
-
-      var projTbody = document.getElementById('eodProjectTableBody');
-      if (projTbody) {
-        projTbody.innerHTML = '';
-        var projKeys = Object.keys(projMap);
-        if (projKeys.length === 0) {
-          projTbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-2">No project task entries recorded for this target date.</td></tr>';
-        } else {
-          projKeys.sort(function (a, b) { return projMap[b].worked - projMap[a].worked; });
-          projKeys.forEach(function (pk) {
-            var item = projMap[pk];
-            var headCount = Object.keys(item.staffSet).length;
-            var pSpeed = item.worked > 0 ? Math.round((item.earned / item.worked) * 100) : 100;
-            var isBenchP = pk.toLowerCase().indexOf('bench') !== -1 || pk.toLowerCase().indexOf('training') !== -1 || pk.toLowerCase().indexOf('unallocated') !== -1;
-
-            var speedBadge = isBenchP ?
-              '<span class="badge bg-secondary-subtle text-secondary border">🎓 Non-Billable</span>' :
-              `<span class="badge ${pSpeed >= 100 ? 'bg-success-subtle text-success border border-success-subtle' : (pSpeed >= 80 ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-warning-subtle text-dark border border-warning-subtle')}">⚡ ${pSpeed}%</span>`;
-
-            var tr = document.createElement('tr');
-            tr.innerHTML = `
-              <td><strong>${escapeHtml(item.client)}</strong><br><small class="text-muted">${escapeHtml(item.project)}</small></td>
-              <td class="text-center fw-bold">${headCount}</td>
-              <td class="text-center">${item.worked.toFixed(2)} hrs</td>
-              <td class="text-center fw-bold ${isBenchP ? 'text-muted' : 'text-success'}">${item.earned.toFixed(2)} hrs</td>
-              <td class="text-center text-muted">${(item.bench + item.idle).toFixed(2)} hrs</td>
-              <td class="text-center">${speedBadge}</td>
-            `;
-            projTbody.appendChild(tr);
-          });
-        }
-      }
-
-      // 3. Top Productivity Contributors & Highlights
-      var activeStaffList = staffList.filter(function (e) { return (Number(e.actual_worked_hours) || 0) > 0 || (Number(e.earned_hours) || 0) > 0; });
-      var topEarners = activeStaffList.slice().sort(function (a, b) { return (Number(b.earned_hours) || 0) - (Number(a.earned_hours) || 0); }).slice(0, 4);
-
-      var topListElem = document.getElementById('eodTopPerformersList');
-      if (topListElem) {
-        topListElem.innerHTML = '';
-        if (topEarners.length === 0 || (Number(topEarners[0].earned_hours) || 0) === 0) {
-          topListElem.innerHTML = '<span class="text-muted">No billable output logged yet today.</span>';
-        } else {
-          var html = '<ul class="list-group list-group-flush">';
-          topEarners.forEach(function (emp, idx) {
-            var eEarn = Number(emp.earned_hours) || 0;
-            if (eEarn <= 0) return;
-            var eActual = Number(emp.actual_worked_hours) || 0;
-            var eSpeed = eActual > 0 ? Math.round((eEarn / eActual) * 100) : 100;
-            var medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '⭐'));
-            html += `<li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center bg-transparent border-0">
-              <div>${medal} <strong>${escapeHtml(emp.emp_name || '')}</strong> <small class="text-muted">(${escapeHtml(emp.emp_id || '')})</small></div>
-              <div><span class="badge bg-success-subtle text-success border border-success-subtle">${eEarn.toFixed(2)} Earned Hrs</span> <small class="text-muted ms-1">${eSpeed}% Speed</small></div>
-            </li>`;
-          });
-          html += '</ul>';
-          topListElem.innerHTML = html;
-        }
-      }
-
-      // 4. Management Attention Items
-      var attentionElem = document.getElementById('eodAttentionList');
-      if (attentionElem) {
-        var highLeakageList = activeStaffList.filter(function (e) { return (Number(e.leakage_hours) || 0) >= 1.0; });
-        var openBreakStaff = staffList.filter(function (e) { return e.shift_status === 'ON_BREAK'; });
-        var unappliedAbs = staffList.filter(function (e) { return e.shift_status === 'NOT_CLOCKED_IN' && ['PL', 'UL', 'HL'].indexOf(String(e.attendance_status || '').toUpperCase()) === -1; });
-
-        var attHtml = '<ul class="list-group list-group-flush">';
-        if (leaveCount > 0) {
-          attHtml += `<li class="list-group-item px-0 py-1 bg-transparent border-0 text-dark">
-            <i class="fa-solid fa-calendar-xmark text-danger me-1"></i><strong>${leaveCount} Staff on Leave:</strong> PL (${pl}), UL (${ul}), HL (${hl}), Perm (${perm} associates / ${permHrs.toFixed(2)}h)
-          </li>`;
-        }
-        if (highLeakageList.length > 0) {
-          attHtml += `<li class="list-group-item px-0 py-1 bg-transparent border-0 text-danger">
-            <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i><strong>${highLeakageList.length} High Output Gap (>1.0h Leakage):</strong> ${highLeakageList.slice(0, 3).map(function (e) { return escapeHtml(e.emp_name || ''); }).join(', ')}${highLeakageList.length > 3 ? ' +' + (highLeakageList.length - 3) + ' more' : ''}
-          </li>`;
-        }
-        if (openBreakStaff.length > 0) {
-          attHtml += `<li class="list-group-item px-0 py-1 bg-transparent border-0 text-warning">
-            <i class="fa-solid fa-mug-hot text-warning me-1"></i><strong>${openBreakStaff.length} Associates Currently On Break</strong>
-          </li>`;
-        }
-        if (unappliedAbs.length > 0) {
-          attHtml += `<li class="list-group-item px-0 py-1 bg-transparent border-0 text-muted">
-            <i class="fa-solid fa-user-clock text-secondary me-1"></i><strong>${unappliedAbs.length} Pending / Unapplied Absences</strong> (Yet to Clock In)
-          </li>`;
-        }
-        if (leaveCount === 0 && highLeakageList.length === 0 && openBreakStaff.length === 0 && unappliedAbs.length === 0) {
-          attHtml += '<li class="list-group-item px-0 py-1 bg-transparent border-0 text-success"><i class="fa-solid fa-circle-check text-success me-1"></i>No operational exceptions detected.</li>';
-        }
-        attHtml += '</ul>';
-        attentionElem.innerHTML = attHtml;
-      }
-
-      // 5. Generate Formatted Clipboard Text for Slack / Teams / Email
-      var textReport = `📊 *HURIX DIGITAL - DAILY EOD OPERATIONS REPORT*\n`;
-      textReport += `📅 *Date:* ${targetDate} | *Floor Health:* ${shrinkPct > 20 ? '⚠️ High Shrinkage' : '✅ Operational Normal'}\n`;
-      textReport += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-      textReport += `👥 *1. ATTENDANCE & CAPACITY*\n`;
-      textReport += `• Total Floor Strength : ${totalStaff} resources\n`;
-      textReport += `• Present / Clocked In : ${clockedIn} associates (${presentPct}% Attendance)\n`;
-      textReport += `• Planned Leave (PL)   : ${pl}\n`;
-      textReport += `• Unplanned Leave (UL) : ${ul}\n`;
-      textReport += `• Half Day Leave (HL)  : ${hl}\n`;
-      textReport += `• Permissions Granted  : ${perm} (${permHrs.toFixed(2)} hrs)\n`;
-      textReport += `• Floor Shrinkage Rate : ${shrinkPct.toFixed(2)}%\n\n`;
-
-      textReport += `⏱️ *2. SHIFT & PRODUCTIVITY METRICS*\n`;
-      textReport += `• Total Shift Hours    : ${netWorked.toFixed(2)} hrs\n`;
-      textReport += `• Gross Task Hours     : ${grossTask.toFixed(2)} hrs\n`;
-      textReport += `• Billable Earned Hrs  : ${earnedHrs.toFixed(2)} hrs\n`;
-      textReport += `• Bench Capacity Hrs   : ${benchHrs.toFixed(2)} hrs\n`;
-      textReport += `• Performance Leakage  : ${leakageHrs.toFixed(2)} hrs\n`;
-      textReport += `• Technical Downtime   : ${idleHrs.toFixed(2)} hrs\n`;
-      textReport += `• Overall Speed Output : ${overallSpeed}%\n\n`;
-
-      textReport += `🏆 *3. TOP CONTRIBUTORS (BILLABLE EARNED)*\n`;
-      if (topEarners.length > 0 && (Number(topEarners[0].earned_hours) || 0) > 0) {
-        topEarners.forEach(function (e, idx) {
-          var med = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '⭐'));
-          textReport += `${med} ${e.emp_name} (${e.emp_id}) : ${(Number(e.earned_hours) || 0).toFixed(2)} Earned hrs\n`;
-        });
-      } else {
-        textReport += `• No billable task logs recorded.\n`;
-      }
-
-      textReport += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-      textReport += `_Report auto-generated by Hurix Time Tracker at ${new Date().toLocaleTimeString()}._`;
-
-      eodRawReportText = textReport;
-      if (document.getElementById('eodFormattedTextPreview')) {
-        document.getElementById('eodFormattedTextPreview').value = textReport;
-      }
-
-      var modalElem = document.getElementById('eodReportModal');
-      if (modalElem) {
-        var modal = bootstrap.Modal.getOrCreateInstance(modalElem);
-        modal.show();
-      }
-    }
-
-    function copyEodReportToClipboard() {
-      if (!eodRawReportText) return;
-      navigator.clipboard.writeText(eodRawReportText).then(function () {
-        var btnText = document.getElementById('copyEodBtnText');
-        if (btnText) {
-          btnText.textContent = 'Copied to Clipboard!';
-          setTimeout(function () { btnText.textContent = 'Copy Summary'; }, 2500);
-        }
-      }).catch(function () {
-        // Fallback for older browsers
-        var copyBox = document.getElementById('eodFormattedTextPreview');
-        if (copyBox) {
-          copyBox.select();
-          document.execCommand('copy');
-          var btnText = document.getElementById('copyEodBtnText');
-          if (btnText) {
-            btnText.textContent = 'Copied!';
-            setTimeout(function () { btnText.textContent = 'Copy Summary'; }, 2500);
-          }
-        }
-      });
-    }
-
-    function printEodReport() {
-      window.print();
-    }
-
-    function exportEodReportCsv() {
-      if (!adminDataCache || !adminDataCache.summary) return;
-      var sum = adminDataCache.summary;
-      var targetDate = adminDataCache.targetDate || getLocalTodayIso();
-
-      var csvContent = "\ufeff";
-      csvContent += "HURIX DIGITAL - DAILY EOD OPERATIONS REPORT\r\n";
-      csvContent += `Target Date,${targetDate}\r\n`;
-      csvContent += `Generated At,${new Date().toLocaleString()}\r\n\r\n`;
-
-      csvContent += "1. ATTENDANCE & CAPACITY SUMMARY\r\n";
-      csvContent += "Metric,Value\r\n";
-      csvContent += `Total Floor Strength,${sum.totalEmployees || 0}\r\n`;
-      csvContent += `Clocked In Count,${sum.clockedInCount || 0}\r\n`;
-      csvContent += `On Leave Count,${sum.leaveCount || 0}\r\n`;
-      csvContent += `Planned Leave (PL),${sum.plCount || 0}\r\n`;
-      csvContent += `Unplanned Leave (UL),${sum.ulCount || 0}\r\n`;
-      csvContent += `Half Day Leave (HL),${sum.hlCount || 0}\r\n`;
-      csvContent += `Permission Count,${sum.permCount || 0}\r\n`;
-      csvContent += `Total Permission Hours,${(sum.totalPermissionHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Floor Shrinkage Rate %,${(sum.shrinkageRate || 0).toFixed(2)}%\r\n\r\n`;
-
-      csvContent += "2. PRODUCTIVITY & HOURS SUMMARY\r\n";
-      csvContent += "Metric,Hours\r\n";
-      csvContent += `Total Shift Worked Hours,${(sum.totalLoggedHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Gross Logged Task Hours,${(sum.totalTaskHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Billable Earned Hours,${(sum.totalEarnedHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Non-Billable Bench Hours,${(sum.totalBenchHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Performance Leakage Hours,${(sum.totalLeakageHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Technical Downtime / Idle Hours,${(sum.totalIdleHours || 0).toFixed(2)}\r\n`;
-      csvContent += `Overall Speed Efficiency %,${sum.overallSpeedPct || 100}%\r\n\r\n`;
-
-      var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      var fileName = `Hurix_EOD_Summary_Report_${targetDate}.csv`;
-      var link = document.createElement("a");
-      link.setAttribute("href", URL.createObjectURL(blob));
-      link.setAttribute("download", fileName);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-
     function logout() {
       safeRemoveStorage('hurix_user');
       safeRemoveStorage('hurix_active_view');
@@ -8801,163 +7938,19 @@ window.google.script.run = {
             var rawList = Array.isArray(missingDates) ? missingDates : (missingDates && Array.isArray(missingDates.dates) ? missingDates.dates : []);
             var validDates = rawList.filter(function (d) { return d >= APP_LAUNCH_DATE; });
             if (validDates && validDates.length > 0) {
-              textElem.innerHTML = 'You have ' + validDates.length + ' missing timesheet(s): <strong>' + validDates.join(', ') + '</strong>' +
-                ' <button onclick="resolveMissingTimesheet(\'' + validDates[0] + '\')" class="btn btn-warning btn-sm ms-2 py-0 px-2 fw-bold text-dark"><i class="fa-solid fa-calendar-check me-1"></i>Resolve / Apply Leave</button>';
+              var safeDatesText = validDates.map(function (d) { return escapeHtml(d); }).join(', ');
+              var firstSafeAttr = escapeHtmlAttr(validDates[0]);
+              textElem.innerHTML = 'You have ' + validDates.length + ' missing timesheet(s): <strong>' + safeDatesText + '</strong>' +
+                ' <button onclick="resolveMissingTimesheet(\'' + firstSafeAttr + '\')" class="btn btn-warning btn-sm ms-2 py-0 px-2 fw-bold text-dark"><i class="fa-solid fa-calendar-check me-1"></i>Resolve / Apply Leave</button>';
               banner.classList.remove('d-none');
             } else {
               banner.classList.add('d-none');
             }
           })
+          .withFailureHandler(function (err) {
+            console.warn('getMissingTimesheetDates error:', err);
+          })
           .getMissingTimesheetDates(user.emp_id);
-      }
-    }
-
-    function openManagerMarkLeaveModal(empIdParam) {
-      var selectElem = document.getElementById('mgrLeaveEmpSelect');
-      if (!selectElem) return;
-      selectElem.innerHTML = '';
-
-      var staffList = (adminDataCache && adminDataCache.employeeStatusList) ? adminDataCache.employeeStatusList : [];
-      if (staffList.length === 0) {
-        var opt = document.createElement('option');
-        opt.value = empIdParam || '';
-        opt.textContent = empIdParam || 'Select Employee';
-        selectElem.appendChild(opt);
-      } else {
-        staffList.forEach(function (emp) {
-          var opt = document.createElement('option');
-          opt.value = emp.emp_id;
-          opt.textContent = emp.emp_name + ' (' + emp.emp_id + ' - ' + emp.team + ')';
-          if (empIdParam && (String(emp.emp_id).toUpperCase() === String(empIdParam).toUpperCase())) {
-            opt.selected = true;
-          }
-          selectElem.appendChild(opt);
-        });
-      }
-
-      var filterDateInput = document.getElementById('adminFilterDate');
-      var defaultDate = (filterDateInput && filterDateInput.value) ? filterDateInput.value : getLocalTodayIso();
-      var dateInput = document.getElementById('mgrLeaveDateInput');
-      if (dateInput) dateInput.value = defaultDate;
-
-      var remarksInput = document.getElementById('mgrLeaveRemarksInput');
-      if (remarksInput) remarksInput.value = '';
-
-      var modalElem = document.getElementById('managerMarkLeaveModal');
-      if (modalElem) {
-        var modal = bootstrap.Modal.getOrCreateInstance(modalElem);
-        modal.show();
-      }
-    }
-
-    function handleManagerMarkLeaveSubmit(e) {
-      e.preventDefault();
-      var empId = document.getElementById('mgrLeaveEmpSelect').value;
-      var targetDate = document.getElementById('mgrLeaveDateInput').value;
-      var category = document.getElementById('mgrLeaveCategorySelect').value;
-      var remarks = document.getElementById('mgrLeaveRemarksInput').value;
-      var submitBtn = document.getElementById('submitMgrLeaveBtn');
-
-      if (!empId || !targetDate) {
-        alert('Please select employee and date.');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Recording Leave...';
-
-      var payload = {
-        emp_id: empId,
-        date: targetDate,
-        leave_type: category,
-        remarks: remarks
-      };
-
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler(function (res) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = 'Record Leave';
-
-            var modalElem = document.getElementById('managerMarkLeaveModal');
-            if (modalElem) {
-              var modal = bootstrap.Modal.getInstance(modalElem);
-              if (modal) modal.hide();
-            }
-
-            if (res && res.success) {
-              if (typeof showToast === 'function') showToast(res.message);
-              else alert(res.message);
-              loadAdminDashboardData();
-            } else {
-              alert('Error: ' + (res ? res.message : 'Failed to record leave.'));
-            }
-          })
-          .withFailureHandler(function (err) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = 'Record Leave';
-            alert('Server Error: ' + (err ? err.toString() : 'Failed to record leave'));
-          })
-          .markLeaveOnBehalfByManager(payload);
-      } else {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = 'Record Leave';
-        var modalElem = document.getElementById('managerMarkLeaveModal');
-        if (modalElem) {
-          var modal = bootstrap.Modal.getInstance(modalElem);
-          if (modal) modal.hide();
-        }
-        alert('Simulated: Marked leave for ' + empId + ' on ' + targetDate + ' as ' + category);
-        loadAdminDashboardData();
-      }
-    }
-
-    // Compatibility alias
-    function loadAdminDashboard() {
-      loadAdminDashboardData();
-    }
-
-
-
-  </script>
-
-  <script>
-
-    function triggerHistoricalBackfill() {
-      var btn = document.getElementById('backfillBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Syncing All Dates...';
-      }
-
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler(function (res) {
-            if (btn) {
-              btn.disabled = false;
-              btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i>Sync All Records';
-            }
-            if (res && res.success) {
-              alert('SUCCESS: ' + res.message);
-              loadAdminDashboardData();
-            } else {
-              alert('Sync Warning: ' + (res ? res.message : 'Unknown error'));
-            }
-          })
-          .withFailureHandler(function (err) {
-            if (btn) {
-              btn.disabled = false;
-              btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i>Sync All Records';
-            }
-            alert('Error during sync: ' + err);
-          })
-          .backfillAllHistoricalDailySummaryRecords();
-      } else {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up me-1"></i>Sync All Records';
-        }
-        alert('Historical Backfill triggered in preview mode.');
       }
     }
 

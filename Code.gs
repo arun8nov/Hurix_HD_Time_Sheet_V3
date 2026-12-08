@@ -27,30 +27,45 @@ const PROJECT_LOGS_COLUMNS = [
  * HELPER: Safely migrates/upgrades Project_Task_Logs to the clean 14-column structure.
  * Removes unused legacy columns (including work_start_time/work_end_time) in batch without losing existing rows.
  */
+function projectLogsHeadersNeedSync(headers) {
+  if (!headers || !headers.length) return true;
+  if (headers.length !== PROJECT_LOGS_COLUMNS.length) return true;
+  for (var i = 0; i < PROJECT_LOGS_COLUMNS.length; i++) {
+    var normActual = String(headers[i] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
+    var normTarget = PROJECT_LOGS_COLUMNS[i].toLowerCase().replace(/[\s_-]/g, '');
+    if (normActual !== normTarget) return true;
+  }
+  return false;
+}
+
+function getScriptTimeZoneSafe(ss) {
+  try {
+    if (ss && typeof ss.getSpreadsheetTimeZone === 'function') {
+      var tz = ss.getSpreadsheetTimeZone();
+      if (tz) return tz;
+    }
+  } catch (e) {}
+  try {
+    if (typeof Session !== 'undefined' && Session && typeof Session.getScriptTimeZone === 'function') {
+      var sTz = Session.getScriptTimeZone();
+      if (sTz) return sTz;
+    }
+  } catch (e2) {}
+  return 'Asia/Kolkata';
+}
+
 function ensureProjectLogsHeaders(sheet) {
   if (!sheet) return PROJECT_LOGS_COLUMNS.slice();
   var lastRow = sheet.getLastRow();
   if (lastRow === 0) {
-    sheet.appendRow(PROJECT_LOGS_COLUMNS);
+    sheet.getRange(1, 1, 1, PROJECT_LOGS_COLUMNS.length).setValues([PROJECT_LOGS_COLUMNS]);
     SpreadsheetApp.flush();
     return PROJECT_LOGS_COLUMNS.slice();
   }
 
   var lastCol = Math.max(1, sheet.getLastColumn());
   var oldHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var normOld = oldHeaders.map(function(h) { return String(h || '').trim().toLowerCase().replace(/[\s_-]/g, ''); });
-  var normTarget = PROJECT_LOGS_COLUMNS.map(function(h) { return h.toLowerCase().replace(/[\s_-]/g, ''); });
-
-  var alreadyExact = (normOld.length === normTarget.length);
-  if (alreadyExact) {
-    for (var chk = 0; chk < normTarget.length; chk++) {
-      if (normOld[chk] !== normTarget[chk]) {
-        alreadyExact = false;
-        break;
-      }
-    }
-  }
-  if (alreadyExact) return PROJECT_LOGS_COLUMNS.slice();
+  if (!projectLogsHeadersNeedSync(oldHeaders)) return PROJECT_LOGS_COLUMNS.slice();
 
   // Remap all existing rows safely by column name into PROJECT_LOGS_COLUMNS
   var ss = getSpreadsheet();
@@ -137,8 +152,9 @@ function migrateProjectTaskLogsStructure() {
  */
 function normalizeDateStr(raw, timeZone) {
   if (!raw) return '';
-  timeZone = timeZone || Session.getScriptTimeZone();
+  timeZone = timeZone || getScriptTimeZoneSafe();
   if (raw instanceof Date) {
+    if (isNaN(raw.getTime())) return '';
     return Utilities.formatDate(raw, timeZone, 'yyyy-MM-dd');
   }
   var s = String(raw).trim();
@@ -211,7 +227,7 @@ function normalizeActivityType(raw) {
  * Calculates start and end dates and label for day, week, and month periods
  */
 function getDateRangeForPeriod(targetDateStr, period, timeZone) {
-  timeZone = timeZone || Session.getScriptTimeZone();
+  timeZone = timeZone || getScriptTimeZoneSafe();
   var normalized = normalizeDateStr(targetDateStr, timeZone) || Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
   var parts = normalized.split('-');
   var y = parseInt(parts[0], 10);
@@ -294,10 +310,17 @@ function getScriptCacheSafe() {
   }
 }
 
+function invalidateClientMasterCache() {
+  var cache = getScriptCacheSafe();
+  if (!cache) return;
+  try { cache.remove('cm_master_v1'); } catch (e) {}
+}
+
 function invalidateUserProfileCache(empId, email) {
   var cache = getScriptCacheSafe();
   if (!cache) return;
   try {
+    cache.remove('u_dir_active_v1');
     if (empId) {
       var eLow = String(empId).trim().toLowerCase();
       cache.remove('u_emp_' + eLow);
@@ -307,6 +330,28 @@ function invalidateUserProfileCache(empId, email) {
       cache.remove('u_mail_' + String(email).trim().toLowerCase());
     }
   } catch (e) {}
+}
+
+function findLastContentRowIndex(dataMatrix) {
+  if (!dataMatrix || dataMatrix.length === 0) return 0;
+  for (var r = dataMatrix.length - 1; r >= 1; r--) {
+    var row = dataMatrix[r];
+    for (var c = 0; c < row.length; c++) {
+      var v = row[c];
+      if (v !== null && v !== undefined && String(v).trim() !== '') {
+        return r + 1;
+      }
+    }
+  }
+  return 1;
+}
+
+function writeRowAtLastContent(sheet, dataMatrix, newRow) {
+  if (!sheet || !newRow || !newRow.length) return 1;
+  var insertRow = findLastContentRowIndex(dataMatrix) + 1;
+  if (insertRow < 2) insertRow = Math.max(1, sheet.getLastRow()) + 1;
+  sheet.getRange(insertRow, 1, 1, newRow.length).setValues([newRow]);
+  return insertRow;
 }
 
 function getAttendanceTailData(sheet, maxTailRows) {
@@ -332,8 +377,7 @@ function getAttendanceTailData(sheet, maxTailRows) {
     rowOffset = startRow - 2; // Wait: if startRow=2 -> rowOffset=0 -> row = i + 1 + 0 = i + 1. If startRow=551 -> i=1 is sheet row 551 -> 1 + 1 + 549 = 551!
   }
   // Only append missing attendance headers if row 1 actually lacks them (avoids extra write RPCs)
-  var headerClean = data[0].map(function(h) { return String(h || '').trim().toLowerCase().replace(/[\s_-]/g, ''); });
-  if (headerClean.indexOf('shifttype') === -1 || headerClean.indexOf('leavehours') === -1 || headerClean.indexOf('userremarks') === -1) {
+  if (attendanceHeadersNeedSync(data[0])) {
     var updatedHeaders = ensureAttendanceHeaders(sheet);
     if (updatedHeaders && updatedHeaders.length > data[0].length) {
       var diffCols = updatedHeaders.length - data[0].length;
@@ -350,7 +394,7 @@ function serializeSheetCell(val, timeZone, isTimeOnly) {
   if (val === null || val === undefined) return '';
   if (val instanceof Date) {
     if (isNaN(val.getTime())) return '';
-    timeZone = timeZone || Session.getScriptTimeZone();
+    timeZone = timeZone || getScriptTimeZoneSafe();
     if (isTimeOnly) return Utilities.formatDate(val, timeZone, 'HH:mm:ss.SSS');
     // Sheets stores pure time-of-day with year 1899 (epoch Dec 30 1899)
     if (val.getFullYear() < 1970) return Utilities.formatDate(val, timeZone, 'HH:mm:ss.SSS');
@@ -386,18 +430,38 @@ function stripSensitiveUserFields(userObj) {
   return copy;
 }
 
-function buildSanitizedRowObject(headers, row, timeZone) {
-  var obj = {};
-  headers.forEach(function(h, idx) {
-    var cleanHeader = String(h || '').trim();
-    if (!cleanHeader) return;
-    var val = serializeSheetCell(row[idx], timeZone, false);
-    obj[cleanHeader] = val;
+function buildHeaderKeyMeta(headers) {
+  var meta = [];
+  if (!headers) return meta;
+  for (var i = 0; i < headers.length; i++) {
+    var cleanHeader = String(headers[i] || '').trim();
+    if (!cleanHeader) {
+      meta.push(null);
+      continue;
+    }
     var lowerKey = cleanHeader.toLowerCase();
-    obj[lowerKey] = val;
-    obj[lowerKey.replace(/[\s-]+/g, '_')] = val;
-  });
-  // Normalize common User_Master header variations if canonical snake_case key is absent
+    var snakeKey = lowerKey.replace(/[\s-]+/g, '_');
+    meta.push({
+      raw: cleanHeader,
+      lower: lowerKey,
+      snake: snakeKey,
+      norm: lowerKey.replace(/[\s_-]/g, '')
+    });
+  }
+  return meta;
+}
+
+function buildSanitizedRowObjectWithMeta(keyMeta, row, timeZone) {
+  var obj = {};
+  for (var idx = 0; idx < keyMeta.length; idx++) {
+    var km = keyMeta[idx];
+    if (!km) continue;
+    var val = serializeSheetCell(row[idx], timeZone, false);
+    obj[km.raw] = val;
+    if (km.lower !== km.raw) obj[km.lower] = val;
+    if (km.snake !== km.lower && km.snake !== km.raw) obj[km.snake] = val;
+  }
+  // Normalize common User_Master / shared variations if canonical snake_case key is absent
   if (!obj.emp_id) obj.emp_id = obj.employee_id || obj.empid || obj.eid || obj.user_emp_id || obj.emp_code || obj.employee_code || '';
   if (!obj.emp_name) obj.emp_name = obj.employee_name || obj.empname || obj.full_name || obj.name || obj.associate || '';
   if (!obj.email) obj.email = obj.user_email || obj.mail || obj.work_email || obj.official_email || obj.email_id || obj.mail_id || obj.email_address || '';
@@ -412,28 +476,106 @@ function buildSanitizedRowObject(headers, row, timeZone) {
   return obj;
 }
 
+function buildSanitizedRowObject(headers, row, timeZone) {
+  return buildSanitizedRowObjectWithMeta(buildHeaderKeyMeta(headers), row, timeZone);
+}
+
+/**
+ * CACHED ACTIVE USER DIRECTORY (120s CacheService TTL, stripped of passwords)
+ */
+function getActiveUsersDirectoryCached(ss, timeZone) {
+  var cache = getScriptCacheSafe();
+  if (cache) {
+    try {
+      var cachedJson = cache.get('u_dir_active_v1');
+      if (cachedJson) {
+        var parsed = JSON.parse(cachedJson);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (ce) {}
+  }
+
+  ss = ss || getSpreadsheet();
+  if (!ss) return [];
+  var uSheet = ss.getSheetByName(SHEET_NAMES.USER_MASTER);
+  if (!uSheet) return [];
+
+  timeZone = timeZone || getScriptTimeZoneSafe(ss);
+  var uData = uSheet.getDataRange().getValues();
+  var users = [];
+  if (uData.length > 1) {
+    var keyMeta = buildHeaderKeyMeta(uData[0]);
+    var userIndexByKey = {};
+    for (var i = 1; i < uData.length; i++) {
+      var uObj = stripSensitiveUserFields(buildSanitizedRowObjectWithMeta(keyMeta, uData[i], timeZone));
+      if (!uObj.emp_id && !uObj.emp_name && !uObj.email) continue;
+      if (!isUserRowActive(uObj)) continue;
+      var rawKey = String(uObj.emp_id || uObj.email || uObj.emp_name || '').trim().toLowerCase();
+      var cleanKey = rawKey.replace(/[^a-z0-9]/g, '') || rawKey;
+      if (userIndexByKey[cleanKey] !== undefined) {
+        users[userIndexByKey[cleanKey]] = uObj;
+      } else {
+        userIndexByKey[cleanKey] = users.length;
+        users.push(uObj);
+      }
+    }
+  }
+  if (cache && users.length > 0) {
+    try {
+      var serialized = JSON.stringify(users);
+      if (serialized.length < 90000) cache.put('u_dir_active_v1', serialized, 120);
+    } catch (ce2) {}
+  }
+  return users;
+}
+
 /**
  * USER LOOKUP & AUTHENTICATION ENGINES
  */
 function getUserByEmail(email) {
   if (!email) return null;
+  var currentEmail = String(email).trim().toLowerCase();
+  if (!currentEmail) return null;
+
+  var cache = getScriptCacheSafe();
+  var cacheKey = 'u_mail_' + currentEmail;
+  if (cache && cacheKey.length <= 200) {
+    try {
+      var cachedJson = cache.get(cacheKey);
+      if (cachedJson) {
+        var parsedUser = JSON.parse(cachedJson);
+        if (parsedUser && (parsedUser.email || parsedUser.emp_id)) return parsedUser;
+      }
+    } catch (ce) {}
+  }
+
   var ss = getSpreadsheet();
   if (!ss) return null;
+  var timeZone = getScriptTimeZoneSafe(ss);
+
+  // Fast O(N in-memory / cached) lookup against stripped active user directory
+  var dirUsers = getActiveUsersDirectoryCached(ss, timeZone);
+  for (var di = 0; di < dirUsers.length; di++) {
+    if (String(dirUsers[di].email || '').trim().toLowerCase() === currentEmail) {
+      if (cache && cacheKey.length <= 200) {
+        try { cache.put(cacheKey, JSON.stringify(dirUsers[di]), 120); } catch (ce2) {}
+      }
+      return dirUsers[di];
+    }
+  }
+
+  // Fallback sheet scan (detects inactive accounts or newly pasted uncached rows)
   var sheet = ss.getSheetByName(SHEET_NAMES.USER_MASTER);
   if (!sheet) return null;
-
   var data = sheet.getDataRange().getValues();
   if (data.length <= 1) return null;
 
-  var timeZone = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'Asia/Kolkata';
   var headers = data[0];
   var emailIdx = -1;
-  // Pass 1: exact canonical email column
   for (var h = 0; h < headers.length; h++) {
     var hn = String(headers[h] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
     if (hn === 'email') { emailIdx = h; break; }
   }
-  // Pass 2: fallback email header aliases
   if (emailIdx === -1) {
     for (var h2 = 0; h2 < headers.length; h2++) {
       var hn2 = String(headers[h2] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -445,13 +587,16 @@ function getUserByEmail(email) {
   }
   if (emailIdx === -1) return null;
 
-  var currentEmail = String(email).trim().toLowerCase();
+  var keyMeta = buildHeaderKeyMeta(headers);
   var fallbackMatch = null;
   for (var i = 1; i < data.length; i++) {
     var sheetEmail = String(data[i][emailIdx] || '').trim().toLowerCase();
     if (sheetEmail === currentEmail) {
-      var candidate = buildSanitizedRowObject(headers, data[i], timeZone);
+      var candidate = stripSensitiveUserFields(buildSanitizedRowObjectWithMeta(keyMeta, data[i], timeZone));
       if (isUserRowActive(candidate)) {
+        if (cache && cacheKey.length <= 200) {
+          try { cache.put(cacheKey, JSON.stringify(candidate), 120); } catch (ce3) {}
+        }
         return candidate;
       }
       if (!fallbackMatch) fallbackMatch = candidate;
@@ -1018,6 +1163,18 @@ function classifyTimesheetStatus(tasks, applicableWorkingHours, approvedLeaveHou
   };
 }
 
+function attendanceHeadersNeedSync(headers) {
+  if (!headers || !headers.length) return true;
+  var hasShiftType = false, hasLeaveHours = false, hasUserRemarks = false;
+  for (var i = 0; i < headers.length; i++) {
+    var c = String(headers[i] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
+    if (c === 'shifttype') hasShiftType = true;
+    else if (c === 'leavehours') hasLeaveHours = true;
+    else if (c === 'userremarks') hasUserRemarks = true;
+  }
+  return !(hasShiftType && hasLeaveHours && hasUserRemarks);
+}
+
 function ensureAttendanceHeaders(sheet) {
   if (!sheet) return [];
   if (sheet.getLastRow() === 0) {
@@ -1320,17 +1477,25 @@ function getActiveUserShiftState(empId) {
 /**
  * FETCH USER TODAY TASKS
  */
-function getUserTodayTasks(empId, logId) {
+function getUserTodayTasks(empId, logId, dateOverride) {
   var ss = getSpreadsheet();
   if (!ss) return [];
   var sheet = ss.getSheetByName(SHEET_NAMES.PROJECT_LOGS);
   var tasks = [];
   if (!sheet) return tasks;
 
-  ensureProjectLogsHeaders(sheet);
-
   var data = sheet.getDataRange().getValues();
-  if (data.length <= 1) return tasks;
+  if (data.length <= 1) {
+    if (data.length === 0 || projectLogsHeadersNeedSync(data[0])) {
+      ensureProjectLogsHeaders(sheet);
+    }
+    return tasks;
+  }
+  if (projectLogsHeadersNeedSync(data[0])) {
+    ensureProjectLogsHeaders(sheet);
+    data = sheet.getDataRange().getValues();
+    if (data.length <= 1) return tasks;
+  }
 
   var headers = data[0];
   var tMap = getProjectLogsHeaderMap(headers);
@@ -1341,44 +1506,52 @@ function getUserTodayTasks(empId, logId) {
   var createdAtIdx = tMap.created_at;
   var wsIdx = tMap.work_start_time;
 
-  var timeZone = Session.getScriptTimeZone();
-  var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
+  var timeZone = getScriptTimeZoneSafe(ss);
+  var todayStr = dateOverride ? (normalizeDateStr(dateOverride, timeZone) || Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd')) : Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
 
   var userCanonical = getUserByEmpId(empId) || getUserByEmail(empId);
   var targetEmpId = (userCanonical && userCanonical.emp_id ? userCanonical.emp_id : empId || '').toString().trim().toLowerCase();
   var cleanTargetEmp = targetEmpId.replace(/[^a-z0-9]/g, '');
   var targetEmail = (userCanonical && userCanonical.email ? userCanonical.email : empId || '').toString().trim().toLowerCase();
+  var reqLogIdStr = (!dateOverride && logId && logId !== 'ATT-OPT') ? String(logId).trim() : '';
+  var tKeyMeta = buildHeaderKeyMeta(headers);
 
   for (var i = 1; i < data.length; i++) {
     var rowEmpId = empIdx !== -1 ? String(data[i][empIdx]).trim().toLowerCase() : '';
     var cleanRowEmp = rowEmpId.replace(/[^a-z0-9]/g, '');
     var rowEmail = emailIdx !== -1 ? String(data[i][emailIdx]).trim().toLowerCase() : '';
-    var rowLogId = logIdIdx !== -1 ? String(data[i][logIdIdx]).trim() : '';
 
     var matchEmp = (targetEmpId && rowEmpId === targetEmpId) ||
                    (cleanTargetEmp && cleanRowEmp === cleanTargetEmp) ||
                    (targetEmail && rowEmail === targetEmail) ||
                    (targetEmail && rowEmpId === targetEmail);
-    var matchLog = logId && logId !== 'ATT-OPT' && rowLogId && rowLogId === String(logId).trim();
+    if (!matchEmp) continue;
+
+    var rowLogId = logIdIdx !== -1 ? String(data[i][logIdIdx]).trim() : '';
+    var matchLog = Boolean(reqLogIdStr && rowLogId && rowLogId === reqLogIdStr);
 
     var rawDateCol = dateColIdx !== -1 ? data[i][dateColIdx] : '';
     var rawDateVal = (createdAtIdx !== -1 && data[i][createdAtIdx]) ? data[i][createdAtIdx] : (wsIdx !== -1 ? data[i][wsIdx] : '');
     var rowDateStr = normalizeDateStr(rawDateCol, timeZone) || normalizeDateStr(rawDateVal, timeZone);
 
-    var isTodayTask = matchEmp && (!rowDateStr || rowDateStr === todayStr);
+    var isTodayTask = !rowDateStr || rowDateStr === todayStr;
 
-    if ((matchEmp && matchLog) || isTodayTask) {
+    if (matchLog || isTodayTask) {
       var task = {};
       for (var col = 0; col < headers.length; col++) {
-        var hName = String(headers[col] || '').trim();
+        var km = tKeyMeta[col];
+        if (!km) continue;
         var val = data[i][col];
         if (val instanceof Date) {
-          task[hName] = Utilities.formatDate(val, timeZone, (hName.toLowerCase() === 'date') ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm:ss');
+          task[km.raw] = !isNaN(val.getTime())
+            ? Utilities.formatDate(val, timeZone, (km.lower === 'date') ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm:ss')
+            : '';
+        } else if (typeof val === 'number') {
+          task[km.raw] = isFinite(val) ? val : '';
         } else {
-          task[hName] = val !== null && val !== undefined ? val : '';
+          task[km.raw] = val !== null && val !== undefined ? val : '';
         }
-        var snake = hName.toLowerCase().replace(/[\s-]+/g, '_');
-        if (snake && task[snake] === undefined) task[snake] = task[hName];
+        if (km.snake && task[km.snake] === undefined) task[km.snake] = task[km.raw];
       }
 
       if (!isRealWorkLogEntry(task)) continue;
@@ -1406,13 +1579,13 @@ function clockInUser(payload) {
 
   var todayStr = '';
   var userEmpId = '';
-  var timeZone = Session.getScriptTimeZone() || 'Asia/Kolkata';
+  var timeZone = getScriptTimeZoneSafe();
 
   try {
     payload = payload || {};
     var ss = getSpreadsheet();
     if (!ss) return { success: false, message: 'Spreadsheet context unavailable.' };
-    timeZone = ss.getSpreadsheetTimeZone() || timeZone;
+    timeZone = getScriptTimeZoneSafe(ss);
     var sheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
     if (!sheet) return { success: false, message: 'Attendance sheet not found.' };
 
@@ -1457,25 +1630,29 @@ function clockInUser(payload) {
 
     // Search from bottom up for speed (today's rows are at the bottom!)
     for (var i = data.length - 1; i >= 1; i--) {
-      var rowDate = normalizeDateStr(data[i][dateIdx], timeZone);
       var rowEmp = empIdx !== -1 ? String(data[i][empIdx]).trim().toLowerCase() : '';
       var cleanRowEmp = rowEmp.replace(/[^a-z0-9]/g, '');
       var isEmpMatch = (rowEmp === userEmpIdLower || (cleanUserEmp && cleanRowEmp === cleanUserEmp));
+      if (!isEmpMatch) continue;
+
+      var rowDate = normalizeDateStr(data[i][dateIdx], timeZone);
       var actualSheetRow = i + 1 + rowOffset;
 
-      // Inline auto-close for previous days' open shifts for this employee
-      if (isEmpMatch && rowDate && rowDate !== todayStr) {
+      // Inline auto-close for previous days' open shifts for this employee (single batch row write)
+      if (rowDate && rowDate !== todayStr) {
         var prevStatus = statusIdx !== -1 ? String(data[i][statusIdx]).toUpperCase() : '';
         if (prevStatus === 'OPEN' || prevStatus === 'ON_BREAK') {
           var prevShiftType = (shiftTypeIdx !== -1 && data[i][shiftTypeIdx]) ? normalizeShiftType(data[i][shiftTypeIdx]) : 'General';
           var prevStdHrs = getShiftStandardHours(prevShiftType);
-          if (statusIdx !== -1) sheet.getRange(actualSheetRow, statusIdx + 1).setValue('AUTO_CLOSED');
-          if (endIdx !== -1) sheet.getRange(actualSheetRow, endIdx + 1).setValue('20:00:00');
-          if (hrsIdx !== -1) sheet.getRange(actualSheetRow, hrsIdx + 1).setValue(prevStdHrs);
+          var autoRow = data[i].slice();
+          if (statusIdx !== -1) autoRow[statusIdx] = 'AUTO_CLOSED';
+          if (endIdx !== -1) autoRow[endIdx] = '20:00:00';
+          if (hrsIdx !== -1) autoRow[hrsIdx] = prevStdHrs;
+          sheet.getRange(actualSheetRow, 1, 1, autoRow.length).setValues([autoRow]);
         }
       }
 
-      if (isEmpMatch && rowDate === todayStr) {
+      if (rowDate === todayStr) {
         var candStatus = statusIdx !== -1 ? String(data[i][statusIdx]).toUpperCase() : '';
         if (targetRowIndex === -1 || candStatus === 'OPEN' || candStatus === 'LEAVE_CLOSED') {
           targetRowIndex = actualSheetRow;
@@ -1856,7 +2033,7 @@ function saveUserTodayShift(payload) {
  */
 function parseTimeStringToDate(timeVal, dateStr, timeZone) {
   if (!timeVal) return null;
-  timeZone = timeZone || Session.getScriptTimeZone();
+  timeZone = timeZone || getScriptTimeZoneSafe();
 
   if (timeVal instanceof Date) {
     if (!isNaN(timeVal.getTime())) {
@@ -2133,7 +2310,6 @@ function applyLeaveOrPermission(payload) {
     if (!ss) return { success: false, message: 'Spreadsheet context unavailable.' };
     var sheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
     if (!sheet) return { success: false, message: 'Attendance sheet not found.' };
-    ensureAttendanceHeaders(sheet);
 
     var email = (payload && payload.email) || '';
     // Look up target associate by emp_id first (critical when manager records on behalf of an associate)
@@ -2151,15 +2327,17 @@ function applyLeaveOrPermission(payload) {
     if (!user) {
       return { success: false, message: 'Access Denied: Associate account not found in User_Master. Contact Admin.' };
     }
-    var activeVal = String(user.is_active || 'TRUE').trim().toUpperCase();
-    var isActive = (activeVal === 'TRUE' || activeVal === '1' || activeVal === 'ACTIVE' || activeVal === 'YES' || user.is_active === true);
-    if (!isActive) {
+    if (!isUserRowActive(user)) {
       return { success: false, message: 'Access Denied: Your account is currently inactive. Contact Admin.' };
     }
 
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var targetDate = normalizeDateStr(payload.date, timeZone) || Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
     var data = sheet.getDataRange().getValues();
+    if (data.length === 0 || attendanceHeadersNeedSync(data[0])) {
+      ensureAttendanceHeaders(sheet);
+      data = sheet.getDataRange().getValues();
+    }
     var headers = data[0];
     var map = getAttendanceHeaderMap(headers);
 
@@ -2323,7 +2501,7 @@ function applyLeaveOrPermission(payload) {
     if (map.active_project !== -1) newRow[map.active_project] = projName;
     if (map.user_remarks !== -1) newRow[map.user_remarks] = remarks;
 
-    sheet.appendRow(newRow);
+    writeRowAtLastContent(sheet, data, newRow);
     SpreadsheetApp.flush();
     lock.releaseLock();
     try { syncExternalDailySummaryRecords(targetDate, user.emp_id); } catch (e) {}
@@ -2375,11 +2553,14 @@ function setEmployeeScheduleStatus(payload) {
     var attSheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
     if (!attSheet) return { success: false, message: 'Attendance sheet not found.' };
 
-    ensureAttendanceHeaders(attSheet);
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var normalizedTargetDate = normalizeDateStr(dateStr, timeZone) || dateStr;
 
     var data = attSheet.getDataRange().getValues();
+    if (data.length === 0 || attendanceHeadersNeedSync(data[0])) {
+      ensureAttendanceHeaders(attSheet);
+      data = attSheet.getDataRange().getValues();
+    }
     var headers = data[0];
     var map = getAttendanceHeaderMap(headers);
     var empIdx = map.emp_id;
@@ -2409,11 +2590,13 @@ function setEmployeeScheduleStatus(payload) {
 
     if (status === 'CLEAR') {
       if (foundRow !== -1) {
-        if (attStatusIdx !== -1) attSheet.getRange(foundRow, attStatusIdx + 1).setValue('NOT_CLOCKED_IN');
-        if (shiftStatusIdx !== -1) attSheet.getRange(foundRow, shiftStatusIdx + 1).setValue('NOT_CLOCKED_IN');
-        if (shiftHrsIdx !== -1) attSheet.getRange(foundRow, shiftHrsIdx + 1).setValue(0);
-        if (leaveHrsIdx !== -1) attSheet.getRange(foundRow, leaveHrsIdx + 1).setValue(0);
-        if (remarksIdx !== -1) attSheet.getRange(foundRow, remarksIdx + 1).setValue('');
+        var clearRow = data[foundRow - 1].slice();
+        if (attStatusIdx !== -1) clearRow[attStatusIdx] = 'NOT_CLOCKED_IN';
+        if (shiftStatusIdx !== -1) clearRow[shiftStatusIdx] = 'NOT_CLOCKED_IN';
+        if (shiftHrsIdx !== -1) clearRow[shiftHrsIdx] = 0;
+        if (leaveHrsIdx !== -1) clearRow[leaveHrsIdx] = 0;
+        if (remarksIdx !== -1) clearRow[remarksIdx] = '';
+        attSheet.getRange(foundRow, 1, 1, clearRow.length).setValues([clearRow]);
       }
       SpreadsheetApp.flush();
       lock.releaseLock();
@@ -2425,11 +2608,13 @@ function setEmployeeScheduleStatus(payload) {
     var remarks = (statusLabel === 'WO') ? 'Week Off set by Manager' : 'Holiday set by Manager';
 
     if (foundRow !== -1) {
-      if (attStatusIdx !== -1) attSheet.getRange(foundRow, attStatusIdx + 1).setValue(statusLabel);
-      if (shiftStatusIdx !== -1) attSheet.getRange(foundRow, shiftStatusIdx + 1).setValue(statusLabel);
-      if (shiftHrsIdx !== -1) attSheet.getRange(foundRow, shiftHrsIdx + 1).setValue(0);
-      if (leaveHrsIdx !== -1) attSheet.getRange(foundRow, leaveHrsIdx + 1).setValue(0);
-      if (remarksIdx !== -1) attSheet.getRange(foundRow, remarksIdx + 1).setValue(remarks);
+      var updSchRow = data[foundRow - 1].slice();
+      if (attStatusIdx !== -1) updSchRow[attStatusIdx] = statusLabel;
+      if (shiftStatusIdx !== -1) updSchRow[shiftStatusIdx] = statusLabel;
+      if (shiftHrsIdx !== -1) updSchRow[shiftHrsIdx] = 0;
+      if (leaveHrsIdx !== -1) updSchRow[leaveHrsIdx] = 0;
+      if (remarksIdx !== -1) updSchRow[remarksIdx] = remarks;
+      attSheet.getRange(foundRow, 1, 1, updSchRow.length).setValues([updSchRow]);
     } else {
       var logId = 'ATT-' + normalizedTargetDate.replace(/-/g, '') + '-' + String(user.emp_id || empId).replace(/[^a-zA-Z0-9]/g, '') + '-' + Math.floor(100000 + Math.random() * 900000);
       var newRow = new Array(headers.length);
@@ -2450,7 +2635,7 @@ function setEmployeeScheduleStatus(payload) {
       if (remarksIdx !== -1) newRow[remarksIdx] = remarks;
       if (map.created_at !== -1) newRow[map.created_at] = new Date();
 
-      attSheet.appendRow(newRow);
+      writeRowAtLastContent(attSheet, data, newRow);
     }
 
     SpreadsheetApp.flush();
@@ -2492,7 +2677,7 @@ function markLeaveOnBehalfByManager(payload) {
     var user = getUserByEmpId(payload.emp_id) || getUserByEmail(payload.email || payload.emp_id);
     if (!user) return { success: false, message: 'Employee not found in User_Master.' };
 
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var targetDate = normalizeDateStr(payload.date, timeZone) || Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
     var rawLeaveCode = String(payload.leave_type || 'UL').trim().toUpperCase();
     var leaveCode = rawLeaveCode;
@@ -2509,8 +2694,11 @@ function markLeaveOnBehalfByManager(payload) {
     var shrinkageHrs = leaveHours;
     var remarks = payload.remarks ? ('Manager Note: ' + payload.remarks) : (isScheduleOff ? (leaveCode === 'WO' ? 'Week Off set by Manager' : 'Holiday set by Manager') : 'Marked by Manager');
 
-    ensureAttendanceHeaders(sheet);
     var data = sheet.getDataRange().getValues();
+    if (data.length === 0 || attendanceHeadersNeedSync(data[0])) {
+      ensureAttendanceHeaders(sheet);
+      data = sheet.getDataRange().getValues();
+    }
     var headers = data[0];
     var map = getAttendanceHeaderMap(headers);
     var empIdx = map.emp_id;
@@ -2589,7 +2777,7 @@ function markLeaveOnBehalfByManager(payload) {
     if (map.active_project !== -1) newRow[map.active_project] = user.default_project || 'Pravah';
     if (map.user_remarks !== -1) newRow[map.user_remarks] = remarks;
 
-    sheet.appendRow(newRow);
+    writeRowAtLastContent(sheet, data, newRow);
     SpreadsheetApp.flush();
     lock.releaseLock();
     try { syncExternalDailySummaryRecords(targetDate, user.emp_id); } catch (e) {}
@@ -2729,20 +2917,22 @@ function logTaskEntry(payload) {
     var ss = getSpreadsheet();
     if (!ss) return { success: false, message: 'Spreadsheet context unavailable.' };
     var sheet = ss.getSheetByName(SHEET_NAMES.PROJECT_LOGS) || ss.insertSheet(SHEET_NAMES.PROJECT_LOGS);
-    ensureProjectLogsHeaders(sheet);
+    var dVals = sheet.getDataRange().getValues();
+    if (dVals.length === 0 || projectLogsHeadersNeedSync(dVals[0])) {
+      ensureProjectLogsHeaders(sheet);
+      dVals = sheet.getDataRange().getValues();
+    }
 
     var email = payload.email || Session.getActiveUser().getEmail();
-    var user = getUserByEmail(email) || getUserByEmpId(payload.emp_id);
+    var user = (payload.emp_id ? getUserByEmpId(payload.emp_id) : null) || getUserByEmail(email);
     if (!user) {
       return { success: false, message: 'Access Denied: Your account has been removed from User_Master. Contact Admin.' };
     }
-    var activeVal = String(user.is_active || 'TRUE').trim().toUpperCase();
-    var isActive = (activeVal === 'TRUE' || activeVal === '1' || activeVal === 'ACTIVE' || activeVal === 'YES' || user.is_active === true);
-    if (!isActive) {
+    if (!isUserRowActive(user)) {
       return { success: false, message: 'Access Denied: Your account is currently inactive. Contact Admin.' };
     }
 
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
     var cleanEmpIdTask = String(user.emp_id || '').trim().replace(/[^a-zA-Z0-9]/g, '');
     var taskLogId = 'TASK-' + todayStr.replace(/-/g, '') + (cleanEmpIdTask ? '-' + cleanEmpIdTask : '') + '-' + Math.floor(100000 + Math.random() * 900000);
@@ -2771,7 +2961,6 @@ function logTaskEntry(payload) {
     }
     actualLoggedHrs = Number(actualLoggedHrs.toFixed(2));
 
-    var dVals = sheet.getDataRange().getValues();
     var hList = dVals[0];
     var tMap = getProjectLogsHeaderMap(hList);
 
@@ -2792,6 +2981,7 @@ function logTaskEntry(payload) {
     }
 
     // If creating a new task on targetDate and user has an empty baseline/leave placeholder row, upgrade it in-place
+    // Guard: never overwrite an existing row that already holds a TASK- ID or real work log details
     if (!isEditRow && tMap.emp_id !== -1) {
       for (var pr = 1; pr < dVals.length; pr++) {
         var rEmpClean = String(dVals[pr][tMap.emp_id] || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2802,11 +2992,13 @@ function logTaskEntry(payload) {
         var rDt = normalizeDateStr(rDtRaw, timeZone);
         if (rDt === targetDate) {
           var candObj = buildSanitizedRowObject(hList, dVals[pr], timeZone);
-          if (!isRealWorkLogEntry(candObj)) {
+          var candTaskId = tMap.task_log_id !== -1 ? String(dVals[pr][tMap.task_log_id] || '').trim() : '';
+          var hasRealTaskId = candTaskId.toUpperCase().indexOf('TASK-') === 0;
+          if (!hasRealTaskId && !isRealWorkLogEntry(candObj)) {
             isEditRow = pr + 1;
             existingRow = dVals[pr];
-            if (tMap.task_log_id !== -1 && String(existingRow[tMap.task_log_id] || '').trim()) {
-              taskLogId = String(existingRow[tMap.task_log_id]).trim();
+            if (candTaskId) {
+              taskLogId = candTaskId;
             }
             break;
           }
@@ -2814,9 +3006,11 @@ function logTaskEntry(payload) {
       }
     }
 
-    var row = existingRow ? existingRow.slice() : new Array(hList.length);
+    var targetWidth = Math.max(hList.length, PROJECT_LOGS_COLUMNS.length);
+    var row = existingRow ? existingRow.slice(0, targetWidth) : new Array(targetWidth);
+    while (row.length < targetWidth) row.push('');
     if (!existingRow) {
-      for (var ci = 0; ci < hList.length; ci++) row[ci] = '';
+      for (var ci = 0; ci < targetWidth; ci++) row[ci] = '';
     }
 
     var resolvedEmail = user.email || email || '';
@@ -2841,22 +3035,29 @@ function logTaskEntry(payload) {
     if (isEditRow) {
       sheet.getRange(isEditRow, 1, 1, row.length).setValues([row]);
     } else {
-      sheet.appendRow(row);
+      writeRowAtLastContent(sheet, dVals, row);
     }
     SpreadsheetApp.flush();
     lock.releaseLock();
 
-    // Sync leave/attendance metadata & external daily summary outside lock
+    // Sync leave/attendance metadata once, then external summary without redundant Project_Task_Logs re-sync
     try {
-      syncSingleEmpProjectTaskLogFromAttendance(targetDate, user.emp_id);
+      syncSingleEmpProjectTaskLogFromAttendance(targetDate, user.emp_id, user);
     } catch (ptErr) {}
     try {
-      syncExternalDailySummaryRecords(targetDate, user.emp_id);
+      syncExternalDailySummaryRecords(targetDate, user.emp_id, true);
     } catch (syncErr) {
       Logger.log('Non-fatal external sync error in logTaskEntry: ' + syncErr.toString());
     }
 
-    return { success: true, task_log_id: taskLogId };
+    var freshTasks = [];
+    try {
+      freshTasks = getUserTodayTasks(user.emp_id, resolvedLogId, targetDate);
+    } catch (taskFetchErr) {
+      Logger.log('Non-fatal getUserTodayTasks refresh error in logTaskEntry: ' + taskFetchErr.toString());
+    }
+
+    return { success: true, task_log_id: taskLogId, tasks: freshTasks };
   } catch (err) {
     return { success: false, message: err.toString() };
   } finally {
@@ -2885,7 +3086,7 @@ function deleteTaskLog(taskLogId, empId) {
     var tMap = getProjectLogsHeaderMap(headers);
     var taskLogIdx = tMap.task_log_id;
     var empIdx = tMap.emp_id;
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
 
     if (taskLogIdx === -1) return { success: false, message: 'Task log header missing.' };
@@ -2942,7 +3143,7 @@ function getMissingTimesheetDates(empId) {
 
     var aData = attSheet.getDataRange().getValues();
     if (aData.length <= 1) return missingDates;
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var headers = aData[0];
     var map = getAttendanceHeaderMap(headers);
     var empIdx = map.emp_id;
@@ -2998,7 +3199,7 @@ function autoCloseOvernightShifts() {
     if (data.length <= 1) return;
     var headers = data[0];
     var map = getAttendanceHeaderMap(headers);
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
 
     var statusIdx = map.shift_status;
@@ -3048,7 +3249,7 @@ function autoClosePreviousOpenShiftsForUser(empId) {
     if (data.length <= 1) return;
     var headers = data[0];
     var map = getAttendanceHeaderMap(headers);
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
 
     var empIdx = map.emp_id;
@@ -3105,7 +3306,7 @@ function getAdminDashboardData(filters) {
     }
 
     var ss = getSpreadsheet();
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
     var targetDate = (filters && filters.date) ? normalizeDateStr(filters.date, timeZone) : todayStr;
     if (!targetDate) targetDate = todayStr;
@@ -3117,39 +3318,19 @@ function getAdminDashboardData(filters) {
     var startDate = dateRange.startDate;
     var endDate = dateRange.endDate;
 
+    var isRosterOnly = Boolean(filters && filters._rosterOnly);
     var selectedClient = (filters && (filters.client || filters.active_client)) ? String(filters.client || filters.active_client).trim() : 'ALL';
     var selectedProject = (filters && (filters.project || filters.active_project)) ? String(filters.project || filters.active_project).trim() : 'ALL';
     var selectedTeam = (filters && filters.team) ? String(filters.team).trim() : 'ALL';
     var selectedShift = (filters && filters.shift) ? String(filters.shift).trim() : 'ALL';
     var selectedSearch = (filters && filters.search) ? String(filters.search).trim().toLowerCase() : '';
 
-    var uSheet = ss.getSheetByName(SHEET_NAMES.USER_MASTER);
-    var users = [];
-    if (uSheet) {
-      var uData = uSheet.getDataRange().getValues();
-      if (uData.length > 1) {
-        var uHeaders = uData[0];
-        var userIndexByKey = {};
-        for (var i = 1; i < uData.length; i++) {
-          var uObj = buildSanitizedRowObject(uHeaders, uData[i], timeZone);
-          if (!uObj.emp_id && !uObj.emp_name && !uObj.email) continue;
-          if (!isUserRowActive(uObj)) continue; // Skip inactive accounts
-          var rawKey = String(uObj.emp_id || uObj.email || uObj.emp_name || '').trim().toLowerCase();
-          var cleanKey = rawKey.replace(/[^a-z0-9]/g, '') || rawKey;
-          if (userIndexByKey[cleanKey] !== undefined) {
-            users[userIndexByKey[cleanKey]] = uObj; // Latest pasted row wins without duplicate counting
-          } else {
-            userIndexByKey[cleanKey] = users.length;
-            users.push(uObj);
-          }
-        }
-      }
-    }
+    var users = getActiveUsersDirectoryCached(ss, timeZone);
 
     // Extended query range for summary trends if period is month (allows historical Aug, Sep, Oct, Nov progression)
     var queryStartDate = startDate;
     var queryEndDate = endDate;
-    if (period === 'month') {
+    if (!isRosterOnly && period === 'month') {
       var tParts = targetDate.split('-');
       var tY = parseInt(tParts[0], 10);
       var tM = parseInt(tParts[1], 10) - 1;
@@ -3162,14 +3343,28 @@ function getAdminDashboardData(filters) {
 
     // Load Attendance Logs in [queryStartDate, queryEndDate]
     var aSheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
-    if (aSheet) ensureAttendanceHeaders(aSheet);
     var attendanceByEmp = {}; // empKey -> array of attendance rows in selected [startDate, endDate]
     var allAttendanceRows = []; // all rows in [queryStartDate, queryEndDate] for summary calculations
     if (aSheet) {
       var aData = aSheet.getDataRange().getValues();
+      if (aData.length > 0 && attendanceHeadersNeedSync(aData[0])) {
+        ensureAttendanceHeaders(aSheet);
+        aData = aSheet.getDataRange().getValues();
+      }
       if (aData.length > 1) {
         var aHeaders = aData[0];
         var aHeaderMap = getAttendanceHeaderMap(aHeaders);
+        var aKeyMeta = buildHeaderKeyMeta(aHeaders);
+        var aMapEntries = [];
+        Object.keys(aHeaderMap).forEach(function(canonicalKey) {
+          if (aHeaderMap[canonicalKey] !== -1) {
+            aMapEntries.push([
+              canonicalKey,
+              aHeaderMap[canonicalKey],
+              (canonicalKey === 'shift_start_time' || canonicalKey === 'shift_end_time' || canonicalKey === 'break_start_time')
+            ]);
+          }
+        });
         var aDateIdx = aHeaderMap.date !== -1 ? aHeaderMap.date : 1;
         var aEmpIdx = aHeaderMap.emp_id;
         var aEmailIdx = aHeaderMap.email;
@@ -3177,19 +3372,18 @@ function getAdminDashboardData(filters) {
         for (var k = 1; k < aData.length; k++) {
           var rDate = normalizeDateStr(aDateIdx !== -1 ? aData[k][aDateIdx] : aData[k][1], timeZone);
           if (rDate && rDate >= queryStartDate && rDate <= queryEndDate) {
-            var aObj = buildSanitizedRowObject(aHeaders, aData[k], timeZone);
+            var aObj = buildSanitizedRowObjectWithMeta(aKeyMeta, aData[k], timeZone);
             // Guarantee canonical property keys regardless of sheet header casing/spacing
-            Object.keys(aHeaderMap).forEach(function(canonicalKey) {
-              var cIdx = aHeaderMap[canonicalKey];
-              if (cIdx !== -1 && aObj[canonicalKey] === undefined) {
-                var isTimeCol = (canonicalKey === 'shift_start_time' || canonicalKey === 'shift_end_time' || canonicalKey === 'break_start_time');
-                aObj[canonicalKey] = serializeSheetCell(aData[k][cIdx], timeZone, isTimeCol);
+            for (var ami = 0; ami < aMapEntries.length; ami++) {
+              var entry = aMapEntries[ami];
+              if (aObj[entry[0]] === undefined) {
+                aObj[entry[0]] = serializeSheetCell(aData[k][entry[1]], timeZone, entry[2]);
               }
-            });
+            }
             aObj.normalizedDate = rDate;
             aObj.shift_type = normalizeShiftType(aObj.shift_type || 'General');
             aObj.leave_hours = Number(aObj.leave_hours) || 0;
-            allAttendanceRows.push(aObj);
+            if (!isRosterOnly) allAttendanceRows.push(aObj);
 
             if (rDate >= startDate && rDate <= endDate) {
               var rawEmpVal = aEmpIdx !== -1 ? aData[k][aEmpIdx] : (aObj.emp_id || '');
@@ -3220,19 +3414,19 @@ function getAdminDashboardData(filters) {
     var rawTaskLogs = [];
     var allQueryTasks = [];
     if (tSheet) {
-      ensureProjectLogsHeaders(tSheet);
       var tData = tSheet.getDataRange().getValues();
+      if (tData.length > 0 && projectLogsHeadersNeedSync(tData[0])) {
+        ensureProjectLogsHeaders(tSheet);
+        tData = tSheet.getDataRange().getValues();
+      }
       if (tData.length > 1) {
         var tHeaders = tData[0];
-        var tHeaderMap = {};
-        for (var th = 0; th < tHeaders.length; th++) {
-          var cleanTh = String(tHeaders[th]).trim().toLowerCase().replace(/[\s_-]/g, '');
-          tHeaderMap[cleanTh] = th;
-        }
-        var tDateColIdx = tHeaderMap['date'] !== undefined ? tHeaderMap['date'] : -1;
-        var workStartIdx = tHeaderMap['workstarttime'] !== undefined ? tHeaderMap['workstarttime'] : (tHeaderMap['starttime'] !== undefined ? tHeaderMap['starttime'] : tHeaders.indexOf('work_start_time'));
-        var createdIdx = tHeaderMap['createdat'] !== undefined ? tHeaderMap['createdat'] : tHeaders.indexOf('created_at');
-        var tEmpIdx = tHeaderMap['empid'] !== undefined ? tHeaderMap['empid'] : (tHeaderMap['employeeid'] !== undefined ? tHeaderMap['employeeid'] : tHeaders.indexOf('emp_id'));
+        var tHeaderMap = getProjectLogsHeaderMap(tHeaders);
+        var tKeyMeta = buildHeaderKeyMeta(tHeaders);
+        var tDateColIdx = tHeaderMap.date;
+        var workStartIdx = tHeaderMap.work_start_time;
+        var createdIdx = tHeaderMap.created_at;
+        var tEmpIdx = tHeaderMap.emp_id;
 
         for (var t = 1; t < tData.length; t++) {
           var rawDateColVal = tDateColIdx !== -1 ? tData[t][tDateColIdx] : '';
@@ -3242,13 +3436,17 @@ function getAdminDashboardData(filters) {
           if (tDate && tDate >= queryStartDate && tDate <= queryEndDate) {
             var tObj = {};
             for (var col = 0; col < tHeaders.length; col++) {
-              var h = tHeaders[col];
+              var tkm = tKeyMeta[col];
+              if (!tkm) continue;
               var val = tData[t][col];
               if (val instanceof Date) {
-                tObj[h] = Utilities.formatDate(val, timeZone, (String(h).toLowerCase() === 'date') ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm:ss');
+                tObj[tkm.raw] = !isNaN(val.getTime())
+                  ? Utilities.formatDate(val, timeZone, (tkm.lower === 'date') ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm:ss')
+                  : '';
               } else {
-                tObj[h] = val !== null && val !== undefined ? val : '';
+                tObj[tkm.raw] = val !== null && val !== undefined ? val : '';
               }
+              if (tkm.snake && tObj[tkm.snake] === undefined) tObj[tkm.snake] = tObj[tkm.raw];
             }
 
             if (!isRealWorkLogEntry(tObj)) continue;
@@ -3258,10 +3456,10 @@ function getAdminDashboardData(filters) {
             tObj.actual_worked_hours = Number(tObj.actual_worked_hours) || Number(tObj.hours_worked) || 0;
             tObj.normalizedDate = tDate;
 
-            allQueryTasks.push(tObj);
+            if (!isRosterOnly) allQueryTasks.push(tObj);
 
             if (tDate >= startDate && tDate <= endDate) {
-              rawTaskLogs.push(tObj);
+              if (!isRosterOnly) rawTaskLogs.push(tObj);
               var empKey = tEmpIdx !== -1 ? String(tData[t][tEmpIdx]).trim().toLowerCase() : String(tObj.emp_id || '').trim().toLowerCase();
               var cleanTEmpKey = empKey.replace(/[^a-z0-9]/g, '');
               var tEmailKey = String(tObj.email || '').trim().toLowerCase();
@@ -3279,7 +3477,7 @@ function getAdminDashboardData(filters) {
       }
     }
 
-    var clientMaster = getClientMasterData();
+    var clientMaster = isRosterOnly ? [] : getClientMasterData();
 
     // Aggregations
     var employeeStatusList = [];
@@ -3743,14 +3941,21 @@ function getAdminDashboardData(filters) {
         periodExpectedAppHrs = dailyRecords[targetDate].applicable_working_hours;
       }
 
-      var tsEval = (period === 'day' && dailyRecords[targetDate])
+      var tsTasksForEval = empFilteredTasks;
+      if (selectedClient !== 'ALL' || selectedProject !== 'ALL') {
+        tsTasksForEval = (period === 'day')
+          ? allEmpTasks.filter(function(tk) { return String(tk.normalizedDate || '') === targetDate; })
+          : allEmpTasks;
+      }
+
+      var tsEval = (period === 'day' && dailyRecords[targetDate] && selectedClient === 'ALL' && selectedProject === 'ALL')
         ? {
             status: dailyRecords[targetDate].timesheet_status,
             reason: dailyRecords[targetDate].timesheet_reason,
             requiredHours: dailyRecords[targetDate].required_timesheet_hours
           }
         : classifyTimesheetStatus(
-            empFilteredTasks,
+            tsTasksForEval,
             periodExpectedAppHrs,
             empLeaveHours,
             overallLeaveInfo.isFullDayLeave && (clockMonStatus === 'ON_LEAVE'),
@@ -3830,6 +4035,16 @@ function getAdminDashboardData(filters) {
     var meetingHours = Number(((activityHoursMap['Client Meeting'] || 0) + (activityHoursMap['Internal Meeting'] || 0)).toFixed(2));
     var trainingHours = Number((activityHoursMap['Training (Material Go-Through)'] || 0).toFixed(2));
     var downtimeIdleHours = Number(((activityHoursMap['Idle'] || 0) + (activityHoursMap['Down Time'] || 0)).toFixed(2));
+
+    if (isRosterOnly) {
+      return {
+        success: true,
+        targetDate: targetDate,
+        period: period,
+        dateRange: dateRange,
+        employeeStatusList: employeeStatusList
+      };
+    }
 
     // BUILD EXECUTIVE PRODUCTIVITY & HEADCOUNT SUMMARY TABLE (Matching Spreadsheet Reference)
     var summaryTable = buildProductivitySummaryTable(
@@ -3916,7 +4131,8 @@ function getResourceRosterForDate(filters) {
     project: filters.project || 'ALL',
     team: filters.team || 'ALL',
     shift: filters.shift || 'ALL',
-    search: ''
+    search: '',
+    _rosterOnly: true
   });
   if (!res || !res.success) {
     return { success: false, message: (res && res.message) ? res.message : 'Failed to load date records.' };
@@ -3951,7 +4167,7 @@ function buildProductivitySummaryTable(
   selectedShift,
   timeZone
 ) {
-  timeZone = timeZone || Session.getScriptTimeZone();
+  timeZone = timeZone || getScriptTimeZoneSafe();
   var rows = [];
 
   // 1. Build lookup for users
@@ -4118,6 +4334,9 @@ function buildProductivitySummaryTable(
     return dates;
   }
 
+  // Track total logged hours per (date, emp) across ALL projects so multi-project days split headcount proportionally
+  var empAllProjectDayHrs = {};
+
   // Populate tasks into slices
   for (var t = 0; t < allTasks.length; t++) {
     var tsk = allTasks[t];
@@ -4125,8 +4344,15 @@ function buildProductivitySummaryTable(
     if (!tDate) continue;
 
     var tEmp = String(tsk.emp_id || '').trim().toLowerCase();
-    var usr = userMap[tEmp];
+    var cleanTEmp = tEmp.replace(/[^a-z0-9]/g, '') || tEmp;
+    var usr = userMap[tEmp] || userMap[cleanTEmp];
     if (!usr) continue;
+
+    var tHrsAll = Number(tsk.actual_worked_hours) || 0;
+    if (tHrsAll > 0) {
+      if (!empAllProjectDayHrs[tDate]) empAllProjectDayHrs[tDate] = {};
+      empAllProjectDayHrs[tDate][cleanTEmp] = (empAllProjectDayHrs[tDate][cleanTEmp] || 0) + tHrsAll;
+    }
 
     var rawClient = String(tsk.active_client || usr.defaultClient || 'iMerit').trim();
     var rawProj = String(tsk.active_project || usr.defaultProject || '').trim();
@@ -4325,28 +4551,39 @@ function buildProductivitySummaryTable(
           // Support headcount does NOT count toward Production Hours
           // Production Hours calculated using ONLY employees assigned to Production, Idle, Down Time, Client Meeting, or Internal Meeting
           // Exclude Support and Training from Production Hours
+          var empTotalDayLogged = (empAllProjectDayHrs[dtStr] && (empAllProjectDayHrs[dtStr][cleanEmpId] || empAllProjectDayHrs[dtStr][empIdLower])) || 0;
+
           if (uTasks.length > 0) {
+            var projDayHrs = 0;
+            for (var utIdx = 0; utIdx < uTasks.length; utIdx++) {
+              projDayHrs += Number(uTasks[utIdx].actual_worked_hours) || 0;
+            }
+            var projShare = (empTotalDayLogged > 0 && projDayHrs > 0)
+              ? Math.min(1.0, projDayHrs / empTotalDayLogged)
+              : 1.0;
+
             var hasSupport = uTasks.some(function(t) { return t.activity_type === 'Support'; });
             var hasProdQual = uTasks.some(function(t) {
               return ['Production', 'Idle', 'Down Time', 'Client Meeting', 'Internal Meeting'].indexOf(t.activity_type) !== -1;
             });
 
             if (hasSupport && !hasProdQual) {
-              dailySupportHC++;
+              dailySupportHC += projShare;
             }
             if (hasProdQual) {
               var presPortion = isHalfLeave ? 0.5 : (isFullLeave ? 0.0 : 1.0);
-              if (presPortion > 0) {
-                dailyPresentHC += presPortion;
+              var scaledPortion = presPortion * projShare;
+              if (scaledPortion > 0) {
+                dailyPresentHC += scaledPortion;
                 if (!isHalfLeave && !isFullLeave) {
-                  dailyProdHC += presPortion;
+                  dailyProdHC += scaledPortion;
                 }
               } else if (isFullLeave) {
-                dailyPresentHC += 1.0;
+                dailyPresentHC += projShare;
               }
-              dailyAvailProdHrs += stdH;
+              dailyAvailProdHrs += (stdH * projShare);
             }
-          } else {
+          } else if (empTotalDayLogged <= 0) {
             var isClocked = att && (shStatus === 'OPEN' || shStatus === 'CLOSED' || attStatus === 'PRESENT');
             if (isClocked && !isFullLeave) {
               if (usr.isSupport) {
@@ -4588,13 +4825,13 @@ function updateClientProjectMaster(payload) {
       hMap[String(headers[hh] || '').trim().toLowerCase().replace(/[\s_-]/g, '')] = hh;
     }
 
-    var clientIdx = hMap['clientname'] !== undefined ? hMap['clientname'] : headers.indexOf('client_name');
-    var projIdx = hMap['projectname'] !== undefined ? hMap['projectname'] : headers.indexOf('project_name');
-    var actIdx = hMap['activitytype'] !== undefined ? hMap['activitytype'] : headers.indexOf('activity_type');
-    var ahtIdx = hMap['ahtminutes'] !== undefined ? hMap['ahtminutes'] : headers.indexOf('aht_minutes');
-    var billableIdx = hMap['isbillable'] !== undefined ? hMap['isbillable'] : headers.indexOf('is_billable');
-    var activeIdx = hMap['isactive'] !== undefined ? hMap['isactive'] : headers.indexOf('is_active');
-    var notesIdx = hMap['notes'] !== undefined ? hMap['notes'] : headers.indexOf('notes');
+    var clientIdx = hMap['clientname'] !== undefined ? hMap['clientname'] : -1;
+    var projIdx = hMap['projectname'] !== undefined ? hMap['projectname'] : -1;
+    var actIdx = hMap['activitytype'] !== undefined ? hMap['activitytype'] : -1;
+    var ahtIdx = hMap['ahtminutes'] !== undefined ? hMap['ahtminutes'] : -1;
+    var billableIdx = hMap['isbillable'] !== undefined ? hMap['isbillable'] : -1;
+    var activeIdx = hMap['isactive'] !== undefined ? hMap['isactive'] : -1;
+    var notesIdx = hMap['notes'] !== undefined ? hMap['notes'] : -1;
 
     var clientVal = String(payload.client_name || '').trim();
     var projVal = String(payload.project_name || '').trim();
@@ -4613,11 +4850,14 @@ function updateClientProjectMaster(payload) {
       var matchAct = actIdx === -1 || !rAct || rAct === actVal.toLowerCase();
 
       if (matchClientProj && matchAct) {
-        if (actIdx !== -1) sheet.getRange(i + 1, actIdx + 1).setValue(actVal);
-        if (ahtIdx !== -1) sheet.getRange(i + 1, ahtIdx + 1).setValue(ahtVal);
-        if (billableIdx !== -1) sheet.getRange(i + 1, billableIdx + 1).setValue(billableVal);
-        if (activeIdx !== -1) sheet.getRange(i + 1, activeIdx + 1).setValue(activeVal);
-        if (notesIdx !== -1) sheet.getRange(i + 1, notesIdx + 1).setValue(notesVal);
+        var updRow = data[i].slice();
+        if (actIdx !== -1) updRow[actIdx] = actVal;
+        if (ahtIdx !== -1) updRow[ahtIdx] = ahtVal;
+        if (billableIdx !== -1) updRow[billableIdx] = billableVal;
+        if (activeIdx !== -1) updRow[activeIdx] = activeVal;
+        if (notesIdx !== -1) updRow[notesIdx] = notesVal;
+        sheet.getRange(i + 1, 1, 1, updRow.length).setValues([updRow]);
+        invalidateClientMasterCache();
         return { success: true, message: 'Updated existing client project benchmark successfully.' };
       }
     }
@@ -4631,9 +4871,8 @@ function updateClientProjectMaster(payload) {
     if (billableIdx !== -1) newRow[billableIdx] = billableVal;
     if (activeIdx !== -1) newRow[activeIdx] = activeVal;
     if (notesIdx !== -1) newRow[notesIdx] = notesVal;
-    sheet.appendRow(newRow);
-    var cmCache = getScriptCacheSafe();
-    if (cmCache) { try { cmCache.remove('cm_master_v1'); } catch (ce) {} }
+    writeRowAtLastContent(sheet, data, newRow);
+    invalidateClientMasterCache();
     return { success: true, message: 'Added new client project benchmark successfully.' };
   } catch (err) {
     return { success: false, message: err.toString() };
@@ -4748,24 +4987,34 @@ function updateEmployeeClientProject(payload) {
       return { success: false, message: 'Associate ID "' + empId + '" not found in User_Master.' };
     }
 
-    userSheet.getRange(targetUserRowNum, uClientCol + 1).setValue(clientName);
-    userSheet.getRange(targetUserRowNum, uProjectCol + 1).setValue(projectName);
+    var updUserRow = userValues[targetUserRowNum - 1].slice();
+    while (updUserRow.length <= Math.max(uClientCol, uProjectCol)) updUserRow.push('');
+    updUserRow[uClientCol] = clientName;
+    updUserRow[uProjectCol] = projectName;
+    userSheet.getRange(targetUserRowNum, 1, 1, updUserRow.length).setValues([updUserRow]);
     invalidateUserProfileCache(resolvedEmpId, '');
 
     // 2. Update target date's Attendance_Shift_Logs row(s) if present
     var attUpdated = 0;
     var attSheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
     if (attSheet && attSheet.getLastRow() > 1) {
-      var attHeaders = ensureAttendanceHeaders(attSheet);
-      var attMap = getAttendanceHeaderMap(attHeaders);
       var attData = attSheet.getDataRange().getValues();
+      if (attData.length > 0 && attendanceHeadersNeedSync(attData[0])) {
+        ensureAttendanceHeaders(attSheet);
+        attData = attSheet.getDataRange().getValues();
+      }
+      var attHeaders = attData[0];
+      var attMap = getAttendanceHeaderMap(attHeaders);
       if (attMap.emp_id !== -1 && attMap.date !== -1 && attMap.active_client !== -1 && attMap.active_project !== -1) {
         for (var ar = 1; ar < attData.length; ar++) {
           var aEmp = String(attData[ar][attMap.emp_id] || '').trim().toLowerCase();
+          if (aEmp !== resolvedEmpId.toLowerCase()) continue;
           var aDate = normalizeDateStr(attData[ar][attMap.date], timeZone);
-          if (aEmp === resolvedEmpId.toLowerCase() && aDate === targetDate) {
-            attSheet.getRange(ar + 1, attMap.active_client + 1).setValue(clientName);
-            attSheet.getRange(ar + 1, attMap.active_project + 1).setValue(projectName);
+          if (aDate === targetDate) {
+            var attUpdRow = attData[ar].slice();
+            attUpdRow[attMap.active_client] = clientName;
+            attUpdRow[attMap.active_project] = projectName;
+            attSheet.getRange(ar + 1, 1, 1, attUpdRow.length).setValues([attUpdRow]);
             attUpdated++;
           }
         }
@@ -4777,21 +5026,27 @@ function updateEmployeeClientProject(payload) {
     if (updateTaskLogs) {
       var logSheet = ss.getSheetByName(SHEET_NAMES.PROJECT_LOGS);
       if (logSheet && logSheet.getLastRow() > 1) {
-        ensureProjectLogsHeaders(logSheet);
         var logData = logSheet.getDataRange().getValues();
+        if (logData.length > 0 && projectLogsHeadersNeedSync(logData[0])) {
+          ensureProjectLogsHeaders(logSheet);
+          logData = logSheet.getDataRange().getValues();
+        }
         var logHeaders = logData[0];
         var logMap = getProjectLogsHeaderMap(logHeaders);
         var logDateIdx = logMap.date !== -1 ? logMap.date : (logMap.created_at !== -1 ? logMap.created_at : logMap.work_start_time);
         if (logMap.emp_id !== -1 && logDateIdx !== -1 && logMap.active_client !== -1 && logMap.active_project !== -1) {
           for (var lr = 1; lr < logData.length; lr++) {
             var lEmp = String(logData[lr][logMap.emp_id] || '').trim().toLowerCase();
+            if (lEmp !== resolvedEmpId.toLowerCase()) continue;
             var lDate = normalizeDateStr(logData[lr][logDateIdx], timeZone);
             if (!lDate && logMap.created_at !== -1) {
               lDate = normalizeDateStr(logData[lr][logMap.created_at], timeZone);
             }
-            if (lEmp === resolvedEmpId.toLowerCase() && lDate === targetDate) {
-              logSheet.getRange(lr + 1, logMap.active_client + 1).setValue(clientName);
-              logSheet.getRange(lr + 1, logMap.active_project + 1).setValue(projectName);
+            if (lDate === targetDate) {
+              var logUpdRow = logData[lr].slice();
+              logUpdRow[logMap.active_client] = clientName;
+              logUpdRow[logMap.active_project] = projectName;
+              logSheet.getRange(lr + 1, 1, 1, logUpdRow.length).setValues([logUpdRow]);
               taskLogsUpdated++;
             }
           }
@@ -4878,7 +5133,7 @@ function ensureUserMasterColumns(userSheet) {
     'reporting_manager', 'project_manager', 'default_shift'
   ];
   if (userSheet.getLastRow() === 0) {
-    userSheet.appendRow(canonical);
+    userSheet.getRange(1, 1, 1, canonical.length).setValues([canonical]);
     SpreadsheetApp.flush();
     return canonical;
   }
@@ -5109,7 +5364,7 @@ function saveAdminControlEmployee(payload) {
       if (colMap.project_manager !== -1) newRow[colMap.project_manager] = projectManager;
       if (colMap.default_shift !== -1) newRow[colMap.default_shift] = defaultShift;
 
-      userSheet.appendRow(newRow);
+      writeRowAtLastContent(userSheet, values, newRow);
       SpreadsheetApp.flush();
       invalidateUserProfileCache(empId, email);
       lock.releaseLock();
@@ -5152,20 +5407,27 @@ function saveAdminControlEmployee(payload) {
     if (syncTodayAtt && (defaultClient || defaultProject || defaultShift)) {
       var attSheet = ss.getSheetByName(SHEET_NAMES.ATTENDANCE);
       if (attSheet && attSheet.getLastRow() > 1) {
-        var attHeaders = ensureAttendanceHeaders(attSheet);
-        var attMap = getAttendanceHeaderMap(attHeaders);
         var attData = attSheet.getDataRange().getValues();
+        if (attData.length > 0 && attendanceHeadersNeedSync(attData[0])) {
+          ensureAttendanceHeaders(attSheet);
+          attData = attSheet.getDataRange().getValues();
+        }
+        var attHeaders = attData[0];
+        var attMap = getAttendanceHeaderMap(attHeaders);
         if (attMap.emp_id !== -1 && attMap.date !== -1) {
           for (var ar = attData.length - 1; ar >= 1; ar--) {
             var aEmp = String(attData[ar][attMap.emp_id] || '').trim().toLowerCase();
             var cleanAEmp = aEmp.replace(/[^a-z0-9]/g, '');
+            if (!(aEmp === empIdLower || (cleanNewEmp && cleanAEmp === cleanNewEmp) || (origEmpId && aEmp === origEmpId.toLowerCase()))) continue;
             var aDate = normalizeDateStr(attData[ar][attMap.date], timeZone);
-            if ((aEmp === empIdLower || (cleanNewEmp && cleanAEmp === cleanNewEmp) || (origEmpId && aEmp === origEmpId.toLowerCase())) && aDate === todayStr) {
-              if (attMap.emp_id !== -1) attSheet.getRange(ar + 1, attMap.emp_id + 1).setValue(empId);
-              if (attMap.emp_name !== -1) attSheet.getRange(ar + 1, attMap.emp_name + 1).setValue(empName);
-              if (attMap.active_client !== -1 && defaultClient) attSheet.getRange(ar + 1, attMap.active_client + 1).setValue(defaultClient);
-              if (attMap.active_project !== -1 && defaultProject) attSheet.getRange(ar + 1, attMap.active_project + 1).setValue(defaultProject);
-              if (attMap.shift_type !== -1 && defaultShift) attSheet.getRange(ar + 1, attMap.shift_type + 1).setValue(defaultShift);
+            if (aDate === todayStr) {
+              var syncRow = attData[ar].slice();
+              if (attMap.emp_id !== -1) syncRow[attMap.emp_id] = empId;
+              if (attMap.emp_name !== -1) syncRow[attMap.emp_name] = empName;
+              if (attMap.active_client !== -1 && defaultClient) syncRow[attMap.active_client] = defaultClient;
+              if (attMap.active_project !== -1 && defaultProject) syncRow[attMap.active_project] = defaultProject;
+              if (attMap.shift_type !== -1 && defaultShift) syncRow[attMap.shift_type] = defaultShift;
+              attSheet.getRange(ar + 1, 1, 1, syncRow.length).setValues([syncRow]);
               attSynced++;
             }
           }
@@ -5324,13 +5586,24 @@ function ensureSheetStructureAndSeedData() {
  * Syncs every employee's daily metrics to external sheet or master spreadsheet
  * Tab Name: Daily_Summary_Records
  */
-function syncExternalDailySummaryRecords(dateStr, empId) {
+function findSummaryColIndices(headers) {
+  var res = { dateIdx: -1, empIdx: -1 };
+  if (!headers) return res;
+  for (var i = 0; i < headers.length; i++) {
+    var clean = String(headers[i] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
+    if (clean === 'date' && res.dateIdx === -1) res.dateIdx = i;
+    else if ((clean === 'empid' || clean === 'employeeid') && res.empIdx === -1) res.empIdx = i;
+  }
+  return res;
+}
+
+function syncExternalDailySummaryRecords(dateStr, empId, skipProjectLogSync) {
   if (!dateStr || !empId) return;
 
   try {
     var masterSs = getSpreadsheet();
     if (!masterSs) return;
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(masterSs);
     var normalizedDate = normalizeDateStr(dateStr, timeZone);
     if (!normalizedDate) return;
 
@@ -5351,10 +5624,11 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
       var bestPriority = -1;
 
       for (var i = aData.length - 1; i >= 1; i--) {
-        var rDate = normalizeDateStr(aData[i][dIdx], timeZone);
         var rEmp = eIdx !== -1 ? String(aData[i][eIdx]).trim().toLowerCase() : '';
         var cleanREmp = rEmp.replace(/[^a-z0-9]/g, '');
-        if ((rEmp === targetEmpLower || (cleanTargetEmp && cleanREmp === cleanTargetEmp)) && rDate === normalizedDate) {
+        if (!(rEmp === targetEmpLower || (cleanTargetEmp && cleanREmp === cleanTargetEmp))) continue;
+        var rDate = normalizeDateStr(aData[i][dIdx], timeZone);
+        if (rDate === normalizedDate) {
           var candObj = buildSanitizedRowObject(aHeaders, aData[i], timeZone);
           var cStat = String(candObj.shift_status || '').trim().toUpperCase();
           var cAtt = String(candObj.attendance_status || '').trim().toUpperCase();
@@ -5377,8 +5651,11 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
     var tSheet = masterSs.getSheetByName(SHEET_NAMES.PROJECT_LOGS);
     var loggedTaskHrs = 0;
     if (tSheet && tSheet.getLastRow() > 1) {
-      ensureProjectLogsHeaders(tSheet);
       var tData = tSheet.getDataRange().getValues();
+      if (tData.length > 0 && projectLogsHeadersNeedSync(tData[0])) {
+        ensureProjectLogsHeaders(tSheet);
+        tData = tSheet.getDataRange().getValues();
+      }
       var tHeaders = tData[0];
       var tMap = getProjectLogsHeaderMap(tHeaders);
       var tDateCol = tMap.date;
@@ -5388,13 +5665,14 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
       var actHrsIdx = tMap.actual_worked_hours;
 
       for (var t = 1; t < tData.length; t++) {
+        var rEmp = teIdx !== -1 ? String(tData[t][teIdx]).trim().toLowerCase() : '';
+        var cleanREmpT = rEmp.replace(/[^a-z0-9]/g, '');
+        if (!(rEmp === targetEmpLower || (cleanTargetEmp && cleanREmpT === cleanTargetEmp))) continue;
         var rawDateCol = tDateCol !== -1 ? tData[t][tDateCol] : '';
         var rawStart = (createdIdx !== -1 && tData[t][createdIdx]) ? tData[t][createdIdx] : (wsIdx !== -1 ? tData[t][wsIdx] : null);
         var tDate = normalizeDateStr(rawDateCol, timeZone) || normalizeDateStr(rawStart, timeZone);
-        var rEmp = teIdx !== -1 ? String(tData[t][teIdx]).trim().toLowerCase() : '';
-        var cleanREmpT = rEmp.replace(/[^a-z0-9]/g, '');
 
-        if ((rEmp === targetEmpLower || (cleanTargetEmp && cleanREmpT === cleanTargetEmp)) && tDate === normalizedDate) {
+        if (tDate === normalizedDate) {
           var tRowObj = buildSanitizedRowObject(tHeaders, tData[t], timeZone);
           if (isRealWorkLogEntry(tRowObj)) {
             loggedTaskHrs += actHrsIdx !== -1 ? (Number(tData[t][actHrsIdx]) || 0) : 0;
@@ -5404,10 +5682,12 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
     }
 
     // Keep Project_Task_Logs synchronized with attendance/leave status for (normalizedDate, emp_id)
-    try {
-      syncSingleEmpProjectTaskLogFromAttendance(normalizedDate, user.emp_id, user, shiftLog);
-    } catch (syncPtErr) {
-      Logger.log('Non-fatal Project_Task_Logs sync error: ' + syncPtErr.toString());
+    if (!skipProjectLogSync) {
+      try {
+        syncSingleEmpProjectTaskLogFromAttendance(normalizedDate, user.emp_id, user, shiftLog);
+      } catch (syncPtErr) {
+        Logger.log('Non-fatal Project_Task_Logs sync error: ' + syncPtErr.toString());
+      }
     }
 
     // Prepare Metrics (using idempotent leave & applicable working hours helpers)
@@ -5446,29 +5726,30 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
     }
 
     if (extSheet.getLastRow() === 0) {
-      extSheet.appendRow([
+      extSheet.getRange(1, 1, 1, 15).setValues([[
         'date', 'emp_id', 'emp_name', 'team', 'work_mode',
         'shift_status', 'attendance_status', 'shift_start_time', 'shift_end_time',
         'break_minutes', 'net_worked_hours', 'earned_hours', 'leakage_hours',
         'proof_url', 'last_synced_at'
-      ]);
+      ]]);
     }
 
     var extData = extSheet.getDataRange().getValues();
     var extHeaders = extData[0];
 
-    var exDateIdx = extHeaders.indexOf('date');
-    var exEmpIdx = extHeaders.indexOf('emp_id');
+    var sCols = findSummaryColIndices(extHeaders);
+    var exDateIdx = sCols.dateIdx;
+    var exEmpIdx = sCols.empIdx;
     var targetRowIndex = -1;
 
     // NORMALIZED DATE & EMP ID LOOKUP FOR 100% IN-PLACE UPDATES
     if (exDateIdx !== -1 && exEmpIdx !== -1) {
       for (var r = 1; r < extData.length; r++) {
-        var cellDateStr = normalizeDateStr(extData[r][exDateIdx], timeZone);
         var cellEmpIdStr = String(extData[r][exEmpIdx]).trim().toLowerCase();
         var cleanCellEmpStr = cellEmpIdStr.replace(/[^a-z0-9]/g, '');
-
-        if (cellDateStr === normalizedDate && (cellEmpIdStr === targetEmpLower || (cleanTargetEmp && cleanCellEmpStr === cleanTargetEmp))) {
+        if (!(cellEmpIdStr === targetEmpLower || (cleanTargetEmp && cleanCellEmpStr === cleanTargetEmp))) continue;
+        var cellDateStr = normalizeDateStr(extData[r][exDateIdx], timeZone);
+        if (cellDateStr === normalizedDate) {
           targetRowIndex = r + 1; // Update existing row in-place!
           break;
         }
@@ -5485,7 +5766,7 @@ function syncExternalDailySummaryRecords(dateStr, empId) {
     if (targetRowIndex !== -1) {
       extSheet.getRange(targetRowIndex, 1, 1, rowPayload.length).setValues([rowPayload]);
     } else {
-      extSheet.appendRow(rowPayload);
+      writeRowAtLastContent(extSheet, extData, rowPayload);
     }
   } catch (err) {
     Logger.log('External Sync Error: ' + err.toString());
@@ -5534,21 +5815,20 @@ function syncSingleEmpProjectTaskLogFromAttendance(dateStr, empId, preloadedUser
         var dIdx = aMap.date !== -1 ? aMap.date : 1;
         var bestPrio = -1;
         for (var ai = aData.length - 1; ai >= 1; ai--) {
-          var rDt = normalizeDateStr(aData[ai][dIdx], timeZone);
-          if (rDt !== normalizedDate) continue;
           var rEmp = eIdx !== -1 ? String(aData[ai][eIdx] || '').trim().toLowerCase() : '';
           var cleanREmp = rEmp.replace(/[^a-z0-9]/g, '');
-          if (rEmp === targetEmpLower || (cleanTargetEmp && cleanREmp === cleanTargetEmp)) {
-            var cand = buildSanitizedRowObject(aHeaders, aData[ai], timeZone);
-            var cSt = String(cand.shift_status || '').trim().toUpperCase();
-            var cAtt = String(cand.attendance_status || '').trim().toUpperCase();
-            var prio = 10;
-            if (cSt === 'OPEN' || cAtt === 'PRESENT') prio = 50;
-            else if (cSt === 'CLOSED' || cSt === 'AUTO_CLOSED') prio = 40;
-            else if (isLeaveCodeFullDay(normalizeLeaveAttendanceCode(cAtt, cSt), cSt) || isLeaveCodePartialDay(normalizeLeaveAttendanceCode(cAtt, cSt))) prio = 30;
-            else if (isScheduleOffCode(normalizeLeaveAttendanceCode(cAtt, cSt), cSt)) prio = 20;
-            if (prio > bestPrio) { bestPrio = prio; shiftLog = cand; if (prio === 50) break; }
-          }
+          if (!(rEmp === targetEmpLower || (cleanTargetEmp && cleanREmp === cleanTargetEmp))) continue;
+          var rDt = normalizeDateStr(aData[ai][dIdx], timeZone);
+          if (rDt !== normalizedDate) continue;
+          var cand = buildSanitizedRowObject(aHeaders, aData[ai], timeZone);
+          var cSt = String(cand.shift_status || '').trim().toUpperCase();
+          var cAtt = String(cand.attendance_status || '').trim().toUpperCase();
+          var prio = 10;
+          if (cSt === 'OPEN' || cAtt === 'PRESENT') prio = 50;
+          else if (cSt === 'CLOSED' || cSt === 'AUTO_CLOSED') prio = 40;
+          else if (isLeaveCodeFullDay(normalizeLeaveAttendanceCode(cAtt, cSt), cSt) || isLeaveCodePartialDay(normalizeLeaveAttendanceCode(cAtt, cSt))) prio = 30;
+          else if (isScheduleOffCode(normalizeLeaveAttendanceCode(cAtt, cSt), cSt)) prio = 20;
+          if (prio > bestPrio) { bestPrio = prio; shiftLog = cand; if (prio === 50) break; }
         }
       }
     }
@@ -5562,8 +5842,11 @@ function syncSingleEmpProjectTaskLogFromAttendance(dateStr, empId, preloadedUser
     var attLogId = (shiftLog && shiftLog.log_id) ? String(shiftLog.log_id) : '';
 
     var tSheet = ss.getSheetByName(SHEET_NAMES.PROJECT_LOGS) || ss.insertSheet(SHEET_NAMES.PROJECT_LOGS);
-    ensureProjectLogsHeaders(tSheet);
     var tData = tSheet.getDataRange().getValues();
+    if (tData.length === 0 || projectLogsHeadersNeedSync(tData[0])) {
+      ensureProjectLogsHeaders(tSheet);
+      tData = tSheet.getDataRange().getValues();
+    }
     var tHeaders = tData[0];
     var tMap = getProjectLogsHeaderMap(tHeaders);
     var teIdx = tMap.emp_id;
@@ -5605,35 +5888,41 @@ function syncSingleEmpProjectTaskLogFromAttendance(dateStr, empId, preloadedUser
       if (tMap.attendance_status !== -1) newRow[tMap.attendance_status] = attLabel;
       if (tMap.leave_hours !== -1) newRow[tMap.leave_hours] = leaveHoursCell;
       if (tMap.user_remarks !== -1 && leaveMeta.isLeave) newRow[tMap.user_remarks] = 'Leave (' + attLabel + ')';
-      tSheet.appendRow(newRow);
+      writeRowAtLastContent(tSheet, tData, newRow);
       SpreadsheetApp.flush();
       return;
     }
 
     var updatedAny = false;
     if (realRowIndices.length > 0) {
-      // Sync attendance_status & leave_hours (first real row only) without touching work details
+      // Sync attendance_status & leave_hours (first real row only) in ONE batch row write when needed
       for (var ri = 0; ri < realRowIndices.length; ri++) {
         var idx = realRowIndices[ri];
         var targetLeave = (ri === 0) ? leaveHoursCell : '';
-        if (tMap.attendance_status !== -1 && tData[idx][tMap.attendance_status] !== attLabel) {
-          tSheet.getRange(idx + 1, tMap.attendance_status + 1).setValue(attLabel);
-          updatedAny = true;
+        var rRow = tData[idx].slice();
+        var rowChanged = false;
+        if (tMap.attendance_status !== -1 && rRow[tMap.attendance_status] !== attLabel) {
+          rRow[tMap.attendance_status] = attLabel;
+          rowChanged = true;
         }
-        if (tMap.leave_hours !== -1 && String(tData[idx][tMap.leave_hours]) !== String(targetLeave)) {
-          tSheet.getRange(idx + 1, tMap.leave_hours + 1).setValue(targetLeave);
-          updatedAny = true;
+        if (tMap.leave_hours !== -1 && String(rRow[tMap.leave_hours]) !== String(targetLeave)) {
+          rRow[tMap.leave_hours] = targetLeave;
+          rowChanged = true;
         }
-        if (tMap.log_id !== -1 && attLogId && !tData[idx][tMap.log_id]) {
-          tSheet.getRange(idx + 1, tMap.log_id + 1).setValue(attLogId);
-          updatedAny = true;
+        if (tMap.log_id !== -1 && attLogId && !rRow[tMap.log_id]) {
+          rRow[tMap.log_id] = attLogId;
+          rowChanged = true;
         }
-        if (tMap.date !== -1 && !tData[idx][tMap.date]) {
-          tSheet.getRange(idx + 1, tMap.date + 1).setValue(normalizedDate);
-          updatedAny = true;
+        if (tMap.date !== -1 && !rRow[tMap.date]) {
+          rRow[tMap.date] = normalizedDate;
+          rowChanged = true;
         }
-        if (tMap.emp_name !== -1 && !tData[idx][tMap.emp_name] && user.emp_name) {
-          tSheet.getRange(idx + 1, tMap.emp_name + 1).setValue(user.emp_name);
+        if (tMap.emp_name !== -1 && !rRow[tMap.emp_name] && user.emp_name) {
+          rRow[tMap.emp_name] = user.emp_name;
+          rowChanged = true;
+        }
+        if (rowChanged) {
+          tSheet.getRange(idx + 1, 1, 1, rRow.length).setValues([rRow]);
           updatedAny = true;
         }
       }
@@ -5693,10 +5982,11 @@ function deduplicateDailySummaryRecords() {
     var extData = extSheet.getDataRange().getValues();
     if (extData.length <= 1) return { success: true, message: 'Sheet is empty or has headers only.' };
 
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(extSs || masterSs);
     var extHeaders = extData[0];
-    var exDateIdx = extHeaders.indexOf('date');
-    var exEmpIdx = extHeaders.indexOf('emp_id');
+    var dCols = findSummaryColIndices(extHeaders);
+    var exDateIdx = dCols.dateIdx;
+    var exEmpIdx = dCols.empIdx;
     if (exDateIdx === -1 || exEmpIdx === -1) return { success: false, message: 'Required headers missing.' };
 
     var seenKeys = {};
@@ -5766,21 +6056,33 @@ function getUserByEmpId(empId) {
 
   var ss = getSpreadsheet();
   if (!ss) return null;
+  var timeZone = getScriptTimeZoneSafe(ss);
+
+  // Fast O(N in-memory / cached) lookup against stripped active user directory
+  var dirUsers = getActiveUsersDirectoryCached(ss, timeZone);
+  for (var di = 0; di < dirUsers.length; di++) {
+    var dEmp = String(dirUsers[di].emp_id || '').trim().toLowerCase();
+    var dClean = dEmp.replace(/[^a-z0-9]/g, '');
+    if (dEmp === targetLower || (cleanTarget && dClean === cleanTarget)) {
+      if (cache && cacheKey.length <= 200) {
+        try { cache.put(cacheKey, JSON.stringify(dirUsers[di]), 120); } catch (ce1) {}
+      }
+      return dirUsers[di];
+    }
+  }
+
   var sheet = ss.getSheetByName(SHEET_NAMES.USER_MASTER);
   if (!sheet) return null;
 
   var data = sheet.getDataRange().getValues();
   if (data.length <= 1) return null;
 
-  var timeZone = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'Asia/Kolkata';
   var headers = data[0];
   var empIdx = -1;
-  // Pass 1: exact canonical emp_id column
   for (var h = 0; h < headers.length; h++) {
     var hn = String(headers[h] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
     if (hn === 'empid') { empIdx = h; break; }
   }
-  // Pass 2: fallback aliases
   if (empIdx === -1) {
     for (var h2 = 0; h2 < headers.length; h2++) {
       var hn2 = String(headers[h2] || '').trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -5792,12 +6094,13 @@ function getUserByEmpId(empId) {
   }
   if (empIdx === -1) return null;
 
+  var keyMeta = buildHeaderKeyMeta(headers);
   var fallbackMatch = null;
   for (var i = 1; i < data.length; i++) {
     var cellVal = String(data[i][empIdx] || '').trim().toLowerCase();
     var cleanCell = cellVal.replace(/[^a-z0-9]/g, '');
     if (cellVal === targetLower || (cleanTarget && cleanCell === cleanTarget)) {
-      var candidate = stripSensitiveUserFields(buildSanitizedRowObject(headers, data[i], timeZone));
+      var candidate = stripSensitiveUserFields(buildSanitizedRowObjectWithMeta(keyMeta, data[i], timeZone));
       if (isUserRowActive(candidate)) {
         if (cache && cacheKey.length <= 200) {
           try { cache.put(cacheKey, JSON.stringify(candidate), 120); } catch (ce2) {}
@@ -5818,7 +6121,7 @@ function backfillAllHistoricalDailySummaryRecords() {
   try {
     var masterSs = getSpreadsheet();
     if (!masterSs) return { success: false, message: 'Spreadsheet unavailable.' };
-    var timeZone = Session.getScriptTimeZone();
+    var timeZone = getScriptTimeZoneSafe(masterSs);
     var uSheet = masterSs.getSheetByName(SHEET_NAMES.USER_MASTER);
     if (!uSheet) return { success: false, message: 'User_Master not found.' };
 
@@ -5939,8 +6242,9 @@ function backfillAllHistoricalDailySummaryRecords() {
     } else {
       var existingVals = extSheet.getDataRange().getValues();
       var existingHeaders = existingVals[0];
-      var exDateIdx = existingHeaders.indexOf('date');
-      var exEmpIdx = existingHeaders.indexOf('emp_id');
+      var bfCols = findSummaryColIndices(existingHeaders);
+      var exDateIdx = bfCols.dateIdx;
+      var exEmpIdx = bfCols.empIdx;
       var existingRowByKey = {};
       if (exDateIdx !== -1 && exEmpIdx !== -1) {
         for (var er = 1; er < existingVals.length; er++) {
@@ -6019,13 +6323,14 @@ function syncDailySummaryRecordsBatchForDate(targetDateStr, preloadedRecords) {
       'proof_url', 'last_synced_at'
     ];
     if (extSheet.getLastRow() === 0) {
-      extSheet.appendRow(defaultHeaders);
+      extSheet.getRange(1, 1, 1, defaultHeaders.length).setValues([defaultHeaders]);
     }
 
     var extData = extSheet.getDataRange().getValues();
     var extHeaders = extData[0];
-    var exDateIdx = extHeaders.indexOf('date');
-    var exEmpIdx = extHeaders.indexOf('emp_id');
+    var bCols = findSummaryColIndices(extHeaders);
+    var exDateIdx = bCols.dateIdx;
+    var exEmpIdx = bCols.empIdx;
     if (exDateIdx === -1 || exEmpIdx === -1) return { updated: 0, inserted: 0 };
 
     var rowIndexByEmpKey = {};
@@ -6628,19 +6933,26 @@ function handleAutomaticMasterSheetChange(e) {
     if (!activeSheet) return;
 
     var sheetName = activeSheet.getName();
-    var timeZone = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'Asia/Kolkata';
+    var timeZone = getScriptTimeZoneSafe(ss);
     var todayStr = Utilities.formatDate(new Date(), timeZone, 'yyyy-MM-dd');
+
+    if (sheetName === SHEET_NAMES.CLIENT_MASTER) {
+      invalidateClientMasterCache();
+      return;
+    }
 
     if (sheetName === SHEET_NAMES.USER_MASTER) {
       var uCell = (e && e.range) ? e.range : activeSheet.getActiveCell();
+      var uEmp = '';
+      var uMail = '';
       if (uCell && uCell.getRow() > 1) {
         var uHeaders = activeSheet.getRange(1, 1, 1, activeSheet.getLastColumn()).getValues()[0];
         var uMap = getUserMasterColumnMap(uHeaders);
         var uRowVals = activeSheet.getRange(uCell.getRow(), 1, 1, activeSheet.getLastColumn()).getValues()[0];
-        var uEmp = uMap.emp_id !== -1 ? String(uRowVals[uMap.emp_id] || '').trim() : '';
-        var uMail = uMap.email !== -1 ? String(uRowVals[uMap.email] || '').trim() : '';
-        if (uEmp || uMail) invalidateUserProfileCache(uEmp, uMail);
+        uEmp = uMap.emp_id !== -1 ? String(uRowVals[uMap.emp_id] || '').trim() : '';
+        uMail = uMap.email !== -1 ? String(uRowVals[uMap.email] || '').trim() : '';
       }
+      invalidateUserProfileCache(uEmp, uMail);
       return;
     }
 

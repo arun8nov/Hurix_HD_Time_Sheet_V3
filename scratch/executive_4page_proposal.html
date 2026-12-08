@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hurix Digital — Employee Attendance &amp; Timesheet Management Tool</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 9mm 11mm;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    color: #1e293b;
+    font-size: 8.3pt;
+    line-height: 1.32;
+    background: #ffffff;
+  }
+  .page {
+    width: 100%;
+    height: 278mm;
+    max-height: 278mm;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+    break-after: page;
+  }
+  .page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .page-content {
+    flex: 1 1 auto;
+  }
+  .page-footer {
+    border-top: 1px solid #cbd5e1;
+    padding-top: 3.5px;
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.2pt;
+    color: #64748b;
+  }
+
+  /* Header Banner */
+  .hero-header {
+    background: linear-gradient(135deg, #0082c8 0%, #004b75 100%);
+    color: #ffffff;
+    border-radius: 7px;
+    padding: 9px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .hero-logo-box {
+    background: #ffffff;
+    padding: 4px 9px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .hero-title {
+    flex: 1;
+    padding-left: 12px;
+  }
+  .hero-title h1 {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: #ffffff;
+  }
+  .hero-title p {
+    margin: 2px 0 0 0;
+    font-size: 7.9pt;
+    color: #dbeafe;
+  }
+  .hero-badge {
+    background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 7.2pt;
+    text-align: right;
+    line-height: 1.25;
+  }
+
+  /* Mini page header for Pages 2-4 */
+  .sub-header {
+    border-bottom: 2px solid #0082c8;
+    padding-bottom: 3px;
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .sub-header .sh-title {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #004b75;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .sub-header .sh-sub {
+    font-size: 7.5pt;
+    color: #64748b;
+  }
+
+  /* Section headings */
+  h2 {
+    font-size: 9.4pt;
+    font-weight: 700;
+    color: #004b75;
+    margin: 6px 0 3.5px 0;
+    padding-left: 6px;
+    border-left: 3.5px solid #0082c8;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+  p {
+    margin: 0 0 4px 0;
+  }
+  ul {
+    margin: 2px 0 5px 0;
+    padding-left: 15px;
+  }
+  li {
+    margin-bottom: 2px;
+  }
+
+  /* Callout Boxes */
+  .callout-primary {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #0082c8;
+    border-radius: 5px;
+    padding: 6px 9px;
+    margin-bottom: 6px;
+    font-size: 8.2pt;
+  }
+  .callout-warn {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 4px solid #d97706;
+    border-radius: 5px;
+    padding: 5px 8px;
+    margin: 4px 0;
+    font-size: 7.6pt;
+    color: #78350f;
+  }
+  .callout-sec {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    border-radius: 5px;
+    padding: 5px 8px;
+    margin: 4px 0;
+    font-size: 7.6pt;
+    color: #7f1d1d;
+  }
+
+  /* Grid helpers */
+  .grid-2 {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .col-half {
+    flex: 1 1 50%;
+    min-width: 0;
+  }
+  .grid-3 {
+    display: flex;
+    gap: 7px;
+  }
+  .col-third {
+    flex: 1 1 33.33%;
+    min-width: 0;
+  }
+  .card {
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 5px 7px;
+    background: #f8fafc;
+  }
+  .card-title {
+    font-size: 7.9pt;
+    font-weight: 700;
+    color: #004b75;
+    margin-bottom: 2.5px;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3px 0 6px 0;
+    font-size: 7.45pt;
+    line-height: 1.24;
+  }
+  th {
+    background: #004b75;
+    color: #ffffff;
+    font-weight: 600;
+    text-align: left;
+    padding: 3.5px 5px;
+    border: 1px solid #004b75;
+  }
+  td {
+    padding: 3px 5px;
+    border: 1px solid #cbd5e1;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+  .tag {
+    display: inline-block;
+    padding: 0.5px 4px;
+    border-radius: 3px;
+    font-size: 6.8pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tag-green { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+  .tag-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .tag-blue  { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+  .tag-red   { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  .code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 7.1pt;
+    background: #f1f5f9;
+    padding: 0.5px 2.5px;
+    border-radius: 2px;
+    color: #0f172a;
+  }
+  .svg-box {
+    border: 1px solid #dbeafe;
+    background: #ffffff;
+    border-radius: 5px;
+    padding: 4px;
+    margin: 3px 0 5px 0;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1 ==================== -->
+<div class="page">
+  <div class="page-content">
+    <div class="hero-header">
+      <div class="hero-logo-box"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAV4AAABbCAYAAAFMlt2LAAA1eElEQVR4Xu19CZhVxZn2TWayTfL8+SdmccZoEv8kf0yYyeIuggjiAojigkajcQtJ1CSTxIwLi+xLg47RKCCrKFtUQBGQRWh2AUFA6I1e6BZoQKChabrptaber+53Tp26dc69t/vepm/nvM/z3eWcWr966zt1ao2IDEPEvNDWQQl++JFHzOtxkaifc6cV0Pe/Tck37riAm8joXPHEhoPmLQccjifBCxYsEI2NjfR7zdq1Uaf232vld1FRkefexl27RFNTE/2+eG6ZGLftiBPRgrzjjrvI2AJx1qQS5/878l5keI7os6hMzMrX3A3LlZ8qvJgE/+a3vxXdrrmGvhEpvhn8G9/dr72WfnMmH3n0UXFFx47itw8/LObPn0/XEDg0+ttVBxzN6t+XvlMmIqNyxTlT1TXSsExw5OU8EXlik0Ai4W5dYaXjLybBDCSqoaEhJsG7pPZ633STc8308+vf/Mb5rxf/N6OJMhOu/+YE//d6RYmzZMKP1tTQ7/yKKhEZmROcYNCCE8y/4yWYSwZAQhq0341N6ru+UWmO4ZfgyNhc0Xv5fvr9/17ZK/mdYIJZysvLrQnWM8Z+gU5v7qPE/HtUAF3DugAqMafpP2jSEM0gSufsyfmxCfYDV8DmAPqFRvX/DL7OCdbv2dzhk68HJjgdgAahOSQ2MijPvB0XrZ7geslt5ndz0OoJbinCBKcbEdM0JQI2ffEArqJyXbn4Y2ln7RWMbfY3pyqzZYNuvz0JZsO/es0ax3H26tXOPbQbVmVn0zf/Z8BPUXGx8z8yNFfURSNaVlYlpuVURO80RNsICmhjIFa409sb/3disYiM20O/rQnmdsSVnTqJfr/+tePxwYceom/cu/W228R3zj/f0bCeWf7mwOfsOkYPDV3DP55dpjIgGzj45oRySURGqIzQ71FSxqk2iTXBDDzB/BLM0Cmx4r33PP/fyK0QkQkqYk4QJ5gbO0BkVJ7489qDngTrfhgJJfj6Hj3Er/r1o/9ohQF+CcZvZNDNZJ0nYXhIcIL58QogUzcsU49wPcGA+Ttugs22BGBLMBLZ5eqrnWvHjhyh3wgcieZI9ErH99BGMBPM7s+LNk9ZPAmmTx8kYgn8oLcjAP0fEojW2dvRCsfwa0fo34EJTjWQBm5H6MWeDFo1wQC0a2o/GbR6gluKjEtwpoEUjKfs8OHDxeAhQ8z7KcUIGcfQoUOdFkBL0SjD6b50n7hqycf0/1R9regsf091WgHxgZRcI8PoIgXJQvWCNKeWoXoiPUgDgxQMa8s9E+nE7txcsXnLFvNys4EMcQ+IQpPILjwh8KxNFNDjaulnZVEl/cfTAeHx+3syQMF402NR8EO/+pXnmYxuHTAOguewrRDQOuLrcHfd9dd7wkAzEMBvfu4DXbt1o2vogdEfqezPiybx79oTB4LGiPn8p+vRNgBYGBmiFGbK27luOxb/oRh+/HrieMZt/HxpQklMOOTmaRVfQgrWsXPHDrqG1hq6rhJRMDpb8Pv2vn0NV7EK1q9zPPi+7PLLPfcBJJo7WFw0OpkEdAXDHRfIIk2ZUPrZjh/FdJuCTQbjhYPCHuK+eND1EXnq+vOFySsYYKX4KRiMZdYDrGC9R4vhp+B58+d7lGzi2Q+PqEyMzvFcN02EyWAomHvJdESylB+0bIF4CkahfH2yUqTkqXMdqKyrcdLWIgXDzbJlyzyKwIsRK53dJKNgFA7HO0g+YHEdJgn/O191lccvvxnigcSIjImyaqRSvKlgVtbXJ7sZXpqn3iR9FTxUhanel8DwBnLzm3XqRY7fo7gicbriKhgvb/ymqQPXcI+Vgu8ePXuSYiAPPPigx/2GDRvIj6kgQA/rRx060H+w32T0W2+9RffM9FTW1ohPTVQvhZDIUC+jO7xWJj6N7vv+RjUeo/pp8dbQVSqVX8O58xl+vjbZ7cw+XV9DndO4/rlJbkcK7sJEoPOE4h+SJ07Wn1ZxDtxNCkY4+M9o9+1gVG8IM+7yvyuW6yxLJ9q1guldN8p2h/Wy5VFaecp0mja0awW3BYQKTiNC5aYRoXLTCFLuqlWrqHPnV9qAQKrx9sKFKe9AGr3rGHXunDutjB5iaBejgyWZvplnth2Jdsiolwbu4GkOZhccp/R8Y3Ip/SflzpkzhxrzV3fr5nGcSnA/w6xZs8xbzcZfoo39yMg8T294MoiMUC8fGAEC0Kb99vQ9Ths4GYz64BOVnhGqPd5qyq2trRW7d+82L7cIunIB9H6tLqxMirmn62ujvW0K+htcskhIuYXFxWLxkiWurygwArs6OkJrXl+jjeIC6H6k69FR25XS9OD3nj176FV43Y4daoRXXjeBt77cXNkuLVXVy0WdGvgcq3qydOVCFQvl664+qsu4a9UB+XqcS+5WSUXqHUOTdx8jPxvLq+m/eu0tEPNzK2jwSgf8LSk4QR056OTpF2U7I1C5t91+u/O+z/Lfjz/ueMZ/vL6aneK4jm5Fvq77hwA2s8D3a+tUzxVeixEOrsE9A6FGBsd2LfZbpEaj/c1CQ0w3Jgsz0zQLuhuzM8gcwoSA5YxA5bLybujZk/oEdOUA8ZQL5XDnDjp7rr3uOmdaoE25r82c6YkD0wLwGwWs9z/MkyzizHzhpSKxRrIP0wT5mk256r9SRmRirliaf1zctHy/0/ny5YnF5M5PuZgmwFMFyN1EFR/CzNp6RIyVD0Lua+aR/UDl6p3a6HrkXqzSsjK6Fk+5uh8TNuUCmH/JhWEWJgOJR6K/PrnEuYYkfOblaD+rRbn7q6odZXif/nV0/RuT1cxDm3JtNpeVbgLXmOGByjUfaOhKxHXYSSAdykVh6oo9UamGZBhQDDPQxIXRSSo25aIgVEa9PWaArsDElKs67KFEvZzgRh8pCVSubueAXjfeGKNcmAubcmEOmqPchka3fxlyo9E3bOs3ZfxudbnKzCiVaV25//y3QnUvK9YflIQCS5y59XQdfcW6cvGbzQzQYuWCZbo9fDjKOvT5BnXE+ykXdpkLhxWsAxlAFUai91d5e7XQAsB1dCmayn18fbQlEbWHOnA9OeV6/TDwM2HmmmZBV66uOChixYoV4mGtZbFo0aKklXvX3XfTNX6AjXvmGacAdUSeUyzkGX8qf4pNnDFTuQDf33LINTWY0BRPuRD11tYgG8INnmGmyGhtNtcwZfMTUm7X6Cguw2Tu0SNHHGXqwmxORrngPvvX0blLF+e683CVmfuW1gzS5yVFnlIZsSk3MtBtvjHDuGlmUy7+88Amy/nT91JYWJGhh2U28QCrcmfKJhGGWC66+OJoshTQNML1LcZ8BAz18LDPDT16OErAt9/w0c8uvJCuv/rqq/Sfh3UwaKkDYeChiXs/7NDBuQ62YrwMCgSLYCr6rfMOLn51Up5nyAV+fjSzjOwidZiPVSbCY3Of3E1+7pH2m8OJjFRDN5Avv1zihFdWeYriQFgYyETtwSoRjnPY5sNqCOgp9Sba7F4xZmprAyyG6LaPgUuWy/RmpdtQZi4eln5++Lp5D/8RFgdnutH/N1u5mQIUgl4QXI0xWpxutGvlNjXVkhmBsM1VrI1tnqUD7Vq5QipXH6Qkxo5uHcUC7Vq5bB+D7HQ60a6Ve6YRKjeNCJUbImMRkjdExsJDXp7Er0smAi/nmZAPpIrfI833SfO62RGaSnBjlSV9MSWHIP0ADnlR4HPnzhWP/u53TtcXVphkItATz3lAfmbPmXNGepuCAMKgZ//b09VsbUgky11R03HJx9Tf6twbYV/mngpERmKmt4oHM2N+vfagU1mm51SIRfnHSZYVnBCbD1W3CrnRuzZm6yde/YwyZrvzDxQuOtD1sS1zlCJTcGXnzhlBXkxw4f4P6gOJziICeS+ay+RVhYe1HOlCZDCTV03rekAjr77MDGnFYp10PgUYIC8GIjz6iQ5IMJIiL/eX82M5CLrbRIiTqHvEa7qFYFCZUV9fL+rq6hzRw7P5xyB2PCB8019cHeARbDjhKRVB5OX7pxtcwd4dQcBd73I+F/HIVqvFA9HDMcmLNJ9uaHQmh2LTnnjwi5/GIMyLUbSYvDz4/sQTT4ibbr7ZsWbs5qouXWjKnQ4uUNxnt7xrRlBhYzSO3fN4MLvnb6QHI256Olj0Js61N9zgtbyzZ3sIjHRjDFp3M2PGDI8bBq5h1FFvTkEw4mgD5zAySo388TAqxBndG4xCOC3+uNZOXvC0q9NsUBIZE9szzXyOjN1Do31wxzMrWNQWVmrhWdHxKivBseqP44HlBUFtlpfyEA0Pci7CfU4NZ9vwwo6jRDi41YcvPLp4OU+cM0UNC+toMXkh+vwjP4GfvLw8jzXSZ36AcEAQeXnBMYT3x2P3l152WUycpvCKb4DH9jltGOPXicm/eZolC9rKJvSwIFwRbUQHIgPdWYN6gaMQuND1AtTd6eTFslGd+LatnSJPx04H5ce/GZcTzkS1E6NeEjznAIJ0Yu6BH3l1Qfr11eoAKsfd2eWe+RHsVulAfZt5x7TSi+aoGT9ASsirk0IH5jHo7ngPIy7UVJAXj3NUCj1NqEy2Ncg64pFXB6Zn6RUU7v/wxz/Sug59DjOu33HnnaZ3D/SZOSwfRGcBoTDUMBS7jSV5MuSNjPKSKpIFUjaSX36kO3FF1z47bkcZJEiQvLg34P1DHr86EPeNK/Z7Kg1+d3lXrcdmHXDTCRNw9Dwi/NGSsJz+FpHXZol0YFKOXriYEcXtx1SRF4vm9TTFIy6QDHk5TSAm+zEF88R1tyZQFsdr1W4CLJgxJVuTMd07OjBx00OqBMgLQv5CWjY8sp17xu4KNugEBaFez6lwSJQMeeO9sEXGuxUF7vtvPCTfF+zuEf+QzYe9BI3uv9di8prT9kzwND4mSSaSVwf2EzSJizzGAxSNSf4eRRvWzQQI8KeANq8feYHIC4XONEHbo9sGLOHhRzXIe5O0kMypVJBXhVXvbBUC4dl2FucE+KlrUBv0OvmMVsSWkzdOV1kQeXUy4rGMnYptBMK1Y8eOeR7dPI2yNchL15vc3ZVsgubD319/3TcMKHrZnhOex6VtVrYJbPnszH2Fn2fVy0888p43zfVH97TdQv3AM8khSCe2VkkledWVJvHZ6EIWCNJYfOKU03wxAb1hl3SP3lJG3mZYXi5gnrLPAmtafUpNzYcbdoduLZM43bp3d9ylm7zYSUqPG5UIK5xOnDjhuQ7hLTz9oLdDiYw+c9dQMI1N3mYGCnp3GXoD1GiXH3lxr9awVijg+1eXW7vTcK3vygMx7dDmkBdpPHdqiZpK26SJExvC8rb7TcIx2E9knNEeTxl5m2F5dZJg7yGTACAH3EJsPRnoxmKki7yw6G/Om+d5IUNaOnXurIWigLD0dMLP8JEjYyqD7bHJRIFlPHdaibhwYZm0rgXi85O8blBA1y93H+NB5OX7t0hC6gULQVMCuwl3eKtU/Oi1UmqGmF1UnKaEyftcYUzPANKFBVBfk/n4BuW3xEkb+YluuMWCNODQjC9PKBIXv1MmPvu3QnoymeFCUkZev54GRjzy4jd2MkOb10ZUXdBbsXjx4hj/6SCv+VTgnhJbm5yv6Qt7Ieht0e/ruGSuu29UkKB7CF1rgB5KPPICjuUaqPpRzbA9cYwpEGe/5pIwGfLie9hmteTGJiAmL99hwOs1sjLaKo4uIPDh6kaqCM615pA3ndALeOPGjTRci4ED7BNgc5MuYLQt1UCzxwb9Cb6p5KQY9P5hIsXEj47JKyodfm1BF3Cgix18p/xUtRi55RMaZNiy96S6xwTNcvuVQQi8LLpt1/jxeFsk8d0Drp8G8UZOhXhMpuu57UcFnlCAW+Q+4dFPn3uilcgb4swBBJ2+46jHiuNxD0K1gr1IK0LyZihAvJqT9bSsGZtIsVwo25RfnlBML054LOukhaAZ0X/DIWuPQaYhJG+GAo9kLH00l4/bBM0FemmKHqzTXhCSN0MBw9lY3SCekFYUbUlM8vnD6nLqMsP/F3ceExW1NY77+O3rzENI3hAZi5C8ITIWIXlDZCxC8obIWITkDZGxCMkbImMRkjdExiIkb4iMhYe8mByjS6YCM8g4D+bUxbYEjJLpooPn9ULSPcCgp6EtDRub+jFT5iEvpg9i4SEEp5N/+OGHGUniIU8/TXkYJvMw/qWXzNttBudMLfXMTag4XutMlun9zgFx9bsfiy7yesfX3cNpUwkVVZPo9KY6Qb2bjO/udQcdkiAtvBiSpTVx9hRXPziEbH5Rpadyecjbs1cvZ6I49ilYtWpVm7ZcJpBWHNOk77GA1cFtFdidXS1VV3KytsaxspGJaud3CCbT7D3pv5ymuQAZcUSUZ1up6I7x4OlBWZmW5J9wtnvC1k+tCUxg53Rh26cXdh71VCAPebFxhz6Je+XKlZlH3jVrPJPX2/J+a5h4rU+gOaGTN3rYEU2skYWHM3vTQV6Q0m8N2UJ571vT9tB9WhEyLv5auVQCR59zujAH+fkd7Zy8a9et81hePpKsLSKQvOPdXWxQcKUHq1NPXvkI/vsetrzRPdGiq55BkrfMxZFxVkSnGv9Q5GXg0Bccqbk7N1ccPYqZ+20TNvJy2eTsP0XHb5IUe09KSzVwPCjiwSmVpYeq6Vq7Ii+/ubMEQXeXavemOxZ+scS3vsmeuUwHiy/9/PrBzHu8NDJsLzj6pSDy6hvfQWJD8sKvlwDW2n5HAd7MuAArealJkdwLHML3e2L4pZnRYvLqOyguX76cVt1u3rxZ8xWL9evXi7XR82/xvWnTJtOJBzgvl92TH/noN8FkwfJ5tGvZLceBvR/g5sCBA56wkAcdy1es8PiHW8CPwHx9/YYNYveuXWTNc6RgLZ4fuLBoo7nnCmn1MBZQfm8GzvR119EFkXeqfDnC2bwQnMV7+lS9lYQc1wppNb/6colaQUHx5dJGIzj/V9BJbLFAXOXypQx7J3BcOBMYsJJ3Yq5Ye8B1+2bucTi0pstFg7ht5QERySpQaULaRubJdnyJ2Faq1tn51YEWkRcFDXTs1In2XeB2JKTvHXeIm/v0oftmwd/et6+zCyO+H7CcxaYD8em7Nva55RbTCR2Zi9XMnDZd4Lf80CGysiCj3ubt2bu3EwbIfUqS3/Qfbz8GLOE3/RytqPC1vi/tPEaKh8L1A/CwmgE7R/KJszbyMhmxe6Le5t3n88I2d3cF7a0Ad+ZqXaygwHUstf/UC0WmVyLCkgLjpSy6WYqNvBB2p65jp576GPLxf6xaxno5uDWXuavdK/Npx8zGptNWK9xs8mKp+oIFC8Qtt97qXDNF3+tAJzDIx0vd8X3Pvfc692zAnmf60vgbNcIh3Pvuv58Iacavp2NfeTmRN15vAwg3JisrZs8GENQGENvctyFr3DgrcVEAXebtsx6krQsK4rw5RdQdpl9Ptrfhm9P2epaGBwkRpb+3zQoiBPU22MirC5asm+RVv+tpmbpJWD/5giR4YUXs9qvNJi8XqkkUm1xy6aV6MCkjLwiyOycn5sR5U5IhL6NL164xpBwydKhDSnyPkyQ1SX6Nz14WUPzuoyetha1bUGePMcNKQhIlLyoJNrD71vTYuBAHiEpxxaQjX3xlYolDtnSQF4gM8T5ROG6v1fbex0YlJlpEXgiIgO6m62+4wRGdHOwGj2su+FSRF9A3NtFJhLQiXRD83rFzZ1LkBbA7jxnuftlmRjiVJ0/GxIvD6IOAR6BeILSDjbRAf1hTLtbINukMNCeedzfJMyVR8tJ9Y5skeuTLtiQ26lhbWCme+fAIbfxsNiXQHMFLF4JKlry0hdVI2WYdEZUhIJxLXjx8z5m6l4jqiVPmpfPij8VSGdcSKTcs3UcDEN7054sfvFrqjDACLSIvCnNG9HxgHQMGDPAQBO70dmoqyXu1tJB6mrBzTXFxsebbBSpPouTlZo65E06v6I48pi5ule143Z8OkOpoTY3H0lFBO9uSevelnS/bqTYCJ0JehPOgrAx6cwEE6/BaGflDHHpcc3Yd8xAY/n4d3fk8WfLyvSBghE7PE0iKyoLkoF8Z4TL/9M3/yK25I05LyIuhVVthASap9K2hUklebPbH10HKQU8/7XuGRDLkBeB+wVtvxTRLsD2V/h/hwbLb2rkANPTjmWUei4P2LFs4E9D/514sirGKiZCX7pmb2Q0JIJX0gyMBuGJRpcpSW6ImTd6Afl5UBvQe6HmC362HKz2Ec91DD94NA83NUJpNXhTYG2++6VtguK8TTj98JZ3kzZIvW35pSpa8DOzLazaFWB6R1//8pz/5xsnQCaUIkm8lLgD9NwhvwUESJq/WS4FCfTS73NOk0IHC/uv2ox5LzWeFp5K8yFP3ZfsSds/QCYrKv1abfNMi8u70sTa4ljV+vKfAM5m8wCWXe7c65bRfceWVplMr9K1AUQho41kMjgc6QSHxyatuflrrpYClK6A3dXtk1KSprvY0aXSCpoq8wOdfKvI0hxI5O05vOoCgwzerbf3pXkvIix0abUTBtUmTJrUb8nJ4NvJu3bbNNz4dpqKf2nDI+rjUEdjPayGvCq+RTv7he+g3FqLOt6Ko63XkziHVeLcvN5XkjTyzx9s8CTgpiKEfbQC9/dcaPEVSQF6MKtkKLh558RjWyYsBjSDcdffdHvc4NovRGuQFLuvYMYa8kESOJADMbUL146D8YJL3VAM666P3EiRvvLMv1PVacfaZIO//JEDekW5eoDf0zKSEvOvWrbMSJR55sdO5bknj7fPbtXt3xy38/fK++9x7rUBecwNpU/zOXNOBriNWNB7lHdDtYzoygOFW9sMvK1w2NvI6har5QxNlc7F3krYOXN9aUul9mUwTef/PhGLPCxt0Eg/msQEpI6/ed6sjiLy4hwP59Ht8xoSf9TJPFZoydaoTbzrJC/eDBg2KGYjA8LZOZvy+JnrUgB/wBu9pVw73LzgUTo5sp3oKeoLXvZ280Xva8QEg5eWLygItL+6nm7xIm3l8AE9sD4JeEVNK3uzVq61ECSIvCIquLL7Ohd89eiwW/LIAGPQwrR4m36SbvHBbUFAQEzcPRGDYW78Hgk+fPt0aN5R972pv3yse02hr+llE9AGzWypo41CUQPKOdP2RX5/+V47ZHBBoLnk/RQMc6h6yxQIgbQeqqj0vbNDHgI2HrGdlIIwu72L3dzf8lJLXbz5vEHkZttErPJ5nzppFa+NmzZ5tfVybk2TSQV5+AphHV/G5c3zfPP0Sk5Mw+mbGr1x726JEhJEgiXKrF98FsklhFtr9WqEBfuRF4Q3f4t3unkbyRrqHt+hx4WBDc5g4EfIiLeuLvc0Nui+fKCWVVXChiQudcJDPSZ2gN8TEnI+OedxBUkpeTIE0CwqIR17ct3X+c7gs5j24f/2NNzxxpoO8ACysHjeIebqmxgmbv82TioIOVjSbDpBPS2uFF5dL3ikT50wpoRe7GEKMibWcfuR17hskIQKPyRVffEkdWvL5F4vov5keii8B8vpVSAiaO2ijQyLj3bSDV1e+8bGnYjnhyhez/5hZKi54bS91oZkDNJCUknfp0qVWosQjL+PyK66Isax+Anc4Y9hEOsjb1TIpZ/orr8SEi/84jMWshLY5DqzSyDAvqSAgEAjrV2ALco97iEnhBJAX3y/vOmadvQa3iEt/fJsbUCdCXkZkmDcsU9RZxl5EBsTqAIL86zrAbz1tKSXvknffjSlQIFHyAuj8NwvfFNy3ERdIJXlxf6DlBY3b437o0auXl+wy/Mf+8peYdCi9NtCB1jbrowsI/VlpuXDWrklcIIi8AOL6eXZ5TLimgFyHqo57LGgy5AUiT/nnxySvSmKTiAxK4JQi+UT64itu91qLyAsCoWcAggkrCxcuFA0WoqDQRo8eTW7Y/U8vvNB05gCn//BcCLPZANLPnDnT9OLgZxdd5EkTegdM0jBwPTs725OuS6X153voPUG/Ld+DmNM5/XDRxRd7/CGcDRs3xqSFm614fEL5sCxQPAusDQpczS+o97RzdaALCS9IaHb8M+a77o+dz4tyrKiupoOxQU6QhePBdEU16wsrN/wHKV7Nq5B+VfOGmjgDd3viYHRdto/ShLSzW3Jv6YHgZH77lVLVdJnq6oDyL6/1WYkVHjKfg2X+omF9Taaxb/YBl7z9dzvx4N6zHx7xJ2+6wAXcUFcn3nr7bZqphjZxbW2t5357gsPJplrxN2kxcIzVkE2HxUdl7suLD2+jwE1d7HDLslHMk80PDI6gkFExgHpSrTFIoVtX8h8/Lo0zIhH3OkpPVtNLJo5+3V6q8u+GFxSWcc+43SrkZZgLGf36fdsTUEiwFrAm/J0IgorUBrjR42Fy4Pdy2TTwnBI/1GstmxNXMu65lwRpM/MfFFbQPaBVyRuideH0Cw/V2s8gbwLDtpmAkLwZDFhXU3QcqjpF7V69u8z24pOpCMmbwTh/utqIjzfqw3nF331lL02Q8VsAia689oKQvBmMyDhpSaP9uix4m7eRFoIeh4NVsb0WmYqQvBmMyGh/ouqCLjR02xUe95+0nokIyZvBiDxTQJ39Tj+y1s8LK4y+X/TNdl2q9vdtLxaXEZI3g3HPu4fEE+ujx7euKRf3ZqvjW9GfjLVg6PsF2sG7mRUheTMYet+pLny9nXLWQUjeEBmLkLwhMhYheUNkLELyhshYhOQNkbEIyRsiRIgQrYzQ8IYIESJEKyM0vCFChAjRyggNb4gQIUK0MkLDGyJEiBCtjNDwhggRIkQrI8bw8qZL48ePF//54x+Lvg8+SEej6ILTJX7wox+JZcuWefyESC1Yr9u3bxff/d736JSOm/r0ETdHy6H3TTfR7sK4t/Cddzx+QtjBS0/vWF0uIk/sorNAsZ1hjDyeIw5W10T9uCv/us3bLyJ/2UUn7GG3N4+f0TnS3yZRVRfdwKyNL2JhXWwpqxKRP21UedDzhN/I5x83isc/+ITctoedPloCzv9jmw4rHtj4g2vy3rht2HDNrjNfwztnzhzaF9S2+zOuYVtHbJmu+wmRWrBesV8rtmf3KwuUEzYQ1v2EsIONDXYihKH03bN1ZB6dKab8uEa00+KPqXKZO4NDaGfv4Xm0Dy37a8tgg4CDoNVu57G6gH6gJ+wQCfDiSGDK7goReWSdvJ9H/j0yRl77/XrRc6HaBrS97LXAecfh3thHwsYf0pnUAbak0v3oCA1vGwbrFfsJd+ve3bcsUE6zZ8/2+AlhR0sNL7bTCjS80t++DDO87xacoOPGggzvYxbDi4N2sB+Ir79RObSdLftrDwgN7z8AeNviiooK2pAdByuh5asLzmW84Ic/FO9v2kRuw7IIRnMML+oN+3vygyMi8ueNdB/GypFhuXSKQ2R0ocB+3nDd1m0N24MjR06LyIAttF2zJ0+Q4VIee1/Mlq1ioKExNLxAaHhD/MMDtGbjqMQ1Kiaaa3iTQZLOfeHmS8+bElyHpCKuZMNoy4Y3ns6QjJakpE0aXnwnerhEMm4zEXzoRqahrZcIVyovGsSp+tNi98dVYlVRpdizH6/6OPpIcxGtcK1heJsDJCvWOOF/nThcXS22lZ4UKwsrxYbiSrFL5vNYDdKmTsrRgTDMUFKNhA2v1O/A9w8ZvlMHOxeUzspPVYsP9ro6y5U6O07l2TKdtSnDy8jPzxdPPvWU6NmrF50bjPPWul97LQleia+S/xEmDu5bvGSJ4w9Gys8I69f/8yc/EVd26kSnruuv2/h/6eWXi07yVdzmL1EgnJ9dcklM+BC85l/QoYMTri18/RrOJX5t5kzxi3vuofxDF2aYpiDec887T+zYudMJA4Cez5HXcVys6QeHjX/7O98R48aOJbdcfqzTyspK8UOZ7gsvusiaL473Jz/9KR1Py2HY8meD/oD5reQFwkF44MfVssz1fOP6xVK/3/3+90VZWZnjPx7gwuVurbg7u1xExhSos+AmqHPnQHjsBM87wmPndzrjDm6k2xFbMCrvxpWM4dVb0F95uVSNZstKR2HrgmuPbhDb96kjumKNghfefNWLQe8fFpHnCunQG5xPhzPnkA9sGs5503e8x/l6OJ8PbsnPXwtF1lbkU5VHvPjZIEzPqZDpXidwPrYnP+h6QNh/WC+uW+AOkiVieCFII6UPg23osjD1NVjKE+8jJRSexT7FAHRxndXRtr6RZ/c4OsM5fqwz85QApInOJAQvRiF/ueJLE4rF5N0VToiJ6uyMGd7OV10lDpSXk9trpWGBAcB1m3tTcPopjC8Op8Shk1ljxjjxmxVR/48pVDAO5hHG+I9DKO+5916rv0TxwIMP0oGWZvgQnKV9Y+/ejls9fP038gTdwA/yaAvLT+AWD6h9Ub2y4W3JrAb+v3TZMjr+2RaGHhYOPt22bZvHrx/4/q6PPqIHX7ywL+vYUSyJPnDjhQ1Aq0qzTeK2VQdEZGAOVSoQO5ETDHQDQCfEYqrPcBw2KsTkzYd9Kw7Ez/BekYJZDW49bBQ9V+ynvmGcO075soSbqMAv5RPGblCu+HvUoMS2pBXYIODU3ubMaohneIOEHxzY0D8Rw+veaxBX4EDZQc3jgikwyJRH4ka++OjISRVLHJ2dEcMLgZG44847yRD6uUlUHv3d70THK68Uz7/wgicNQFs3vPz99ODBops0jo/IvJh+E5V0GF6AW7/Avb/8pbjlttusYXF4t/ftS2Vr+mXo1355333illtvDQwP5XbfAw/E+A0CE//JDYfI4NrOtG+OoKLByOGY8qAK62d4cUBYcw0v/qpwmsT3Xy2lyvmtFOXLFOQTJ11HBuXJV+xqit9MTyYYXtBAXW8UX51YQmlJFRdMQZl+Bie3jEaa7HOxz7jhNQVGA25N93zNZsxM/zCeP7/rLictZiVta4aX4/jLY4/RogYz7zZhfdgELeQbevQQ5QcVyVNleBl8b+fOneKyOC1UpAUt5IULF3r88vfy5cvF5bIFGxQG9IgwCgsx0h+cNgY0qtTaKP7lpWJqvfFrok3UK2WBOIsqTI56rXVG5eXvsblkaJM1Dqk2vPz7SE21bOEG5wnC96klhi4MfaYB/o/PlYYrfr6oBSxf6THnVqXDTVRrGF7oBPdNUYdfy7Cfw9nBdsPLac09ViUfvvbpbrpwmQTpDK3keOFQngfniq0lsa3fNmN4UbnQh4mWz7z586nv7tTp0xROTU2N2FtcLObMnUutKPT9BoWHezf36SOe7N+f0tCWDW9DQwN9f/LJJ9RKtfnR04cuiK7du4snn3yS9DF/wQKSBbq89ZaYPHmyOHhIDUhwHKkyvAD0wm5gXLH6zRaunu6ePXt6wsBqObSI/fwhXPRHDxw0iNzHS5MOLrVvTttLfXF+BgoVmvpxh+WJMVq/ph0NquU8RB0YHtTSZUml4eWKe6haGt2hwUYXRiEyKlecPbmEjHQw6ujYMj4I3S9fSCvcYIAJ4PSk0/BSPmT53ba4TOw4fEK8W3BcrNhzwiNLC06INwtPyISo8PQay2ncBaM7NNjoUlwjc8X3Z5SKmgZVZv6oE7/IPkDT//z0BcE9lGVVncsB4IwbXlzvISvkuIkTHb8wFPAP4QoOYQMC3Hf//b7GjQWDMCdPRp82mt+2aHh3vf++6CoNr5+eEBYM85Fjx8g968RPEC6nncsilYaXwe727dsnLpOtUlue9Tzgwdl/wAD69nOL69ATBlbr69SsgkTTAzBBR4LUI+ykdiraMJfYtY3Bo9IIti4a9tMYwBruHzZLqgyvm65G8ZkXi8TnZAve1o8LY0yvuc/h7UBxy1ZhdeA2u7kPA46jZbos+ULYWPp79pQSj/90Gl72h0FMaKFW8gD+TLH1pbqXGkTkf/bQG4vNSCJfGLz7l/HFgh+8yejs+mX7aEDOln56WMly/smc6CBw1P8ZNby4BiM4dNgwcpuIkdNbr2jV2gwoh42R8IICNQjS5g3vrl2+hhfX0KKcMGECuU3GCAHpNLwMdj9g4EBnxokZB4tNLyzwhxkns5q5gs5T2Z4t9K1sRGpZ2Wd9pB5kNlL7gd0+s+1IoGGHpMrwcpx/k5XQL074Q1fJZ/4Go9uoDSomBk7b1QGr6sj4ylfufKfV2wqGt5nzeDn84Vv8jRvyg1kfZ00qFtBWsjpjtx1mlZLObG8h1OqVPDh62p1WeMYNLwzBivfe8/iJBzaGgwYPJiPqFzamIu3Zg76f9mF4s7KyyG2iemK0huEF2M+pqioynqxTMy6bsO5vvvlmJ7zm6J4r5uaSkwJTj/yMxz/Jyva1yaqyAcnE5LptEl8aXyQ+G9B/nBrD67bEfypbTn7++GHyeo7qh7VV1CCw7j7c6687ikMaipE0rU7F0VYNL+O8gO4mapHKB8kadFWI5HXG7pfFy7u8N36n+5A/84ZXGhsYHd1PPLC7lydNEr1uvNE37NDwKrSW4WWw3ylTp1JebXrQBffRb5+Xk0P+9LJKFkxOkNWvZYgBmUhWjng0W836aE5l5r6629/bT4MttgoHSYXhdStco/j8i0XirCBDPzpf1NSfVq6TzJbjvqmWwsFsBvNtgbpnxuaKO1byfNy22eL1vPn81d7NgP/Uvz8Wb8XRLq3EgnfA7o/J1mxkVGwceh4e1/KQ0YZ3UpoM773NMLy6Oxjdf1TDCy2w3xEjRogb+/Sx6sEU6AUzFzDICDQ3fibnmK1HggktK8Kg6GooG6HjgQ1AIgso1Eqn1BjeT79QSAs9zP7dVBoR+I88W+AsINDjIcMrHzTo12Q/bdHwunmpF5FxBTTlzMwL/sMgwzDDQAMJBu+A42nEw2qM/WHFef/DGvdBf+YNrzQE6zds8PiJh5YaXkw1wyi7zSDAAPS0zLONB91db/m6jHDMsBEf4r39jjsct+3J8LIf9KtjmplNv0FC0+B69qRpdRxeovpnMDknfHTMt8XLxuOWFfvJrT5dK1FwHbhu6T5rixeV72wYQlkZhXDncrbM8DaJL04o9u3aoL7EEXnik+gshmTzxe6DWm+suxvauOF1XckW7/P+DyuaoyzLqKnRPt82Hlhne45XUZeFrVzarOHFdoW6n3hojuHVK/FT/fsH9g1jWhumZelxxQO7W7RoEc0+8Asbo/l/jhoWoD0YXn3A866776ZpYrY4IGyMg4wylgzDcO9JYt4ugytC8f5TZLxsFQEVEBXxn15Qg1BALKX94dZ9/9dYxItlp1+eWAwfyp9onuH1tJQDBr6oospKPHar/8bZQWD32HjbzxhkiuEF2OUFAQNfFL6Me/au5AdZAXY/YOMhSqdNZ23T8Epjk716tcdPPDTX8LK/7Oxsumfzx36xXHfLqlXknhcg+IHvY0EB9mIICrdL1660aADQ05SphpcfHPPmzRNXdOzoO5uBu3Hw4AHQD37b7bdb08LpwayVh+QbAqAb9yC4LprEV14uoWlCvhVOVpQ/rlEV2kZqP3Dl7/veAflqH2AwZIUauvkwueXwm2t42f/83OO094GtojotuFHRVnaTG188uK3j0zLdsWliOSOGd7RreOsT4ACDw38B/f0+U/+8XTT1zdLZidPVVF5mi9rMQ5syvJjytSpq4BKt7M01vABX3kd//3s6esiv5cXdAkj7B1u3qoh9sF0aXMxFhmEJCg/GhjeQYWSq4XXuS30iTFufOQutXpNG+e233yYvddG5uctXrEh434etSTycmaDriytpsYOtQkPIiIzLFf8xS82xZL+giE5x/EaQPIdX/hNfn1RCI+VWwzlFtaix2QzcchjkM/ojWcPrpqdJfGMK4rY/UBz/Q3PFzk8qyQfS7Q2DQ/Ia9WxsZD7E3jJkSYfhfZv8BZUTHia5ov/G5HYoc/PbKD77kpr7HJQ36Ly8SukcOkPyfHUWtSNzZUtZcSw2PJY2aXhRad9LcjpZKgwvAGMWZDAguIewMFiGZbg4wQEGEqvHrpP/YUxxP14Y6POFcWZwOjLR8PI9rCjDyjK/Vi7CxMo07tPWW63670T2aUBLmZeBJ9L65VbpYJxp5dPXy0LGZJTaYWpxHjbqNt9wEFadmI1+Y2lMI1n+RgJCfa1D88RJbVCN0VzDq/tFazaoVQqBgaE9DKQBfiT7gDhG/b5mmTaKg6dOiVsxM2MoVrmpuM2wdEml4eV8fVJTQ4OQZneNKWSAJ2BHsFwa/EM3jyMvSBmRL/51ovsQVfGob8wswerEoPxBZ1/AA3NEHqVTrTYzddYg9lZWiWvRt5/gCsY2a3j1V+9E0BLDC+gV986f/zxw2WpLBeGiJYx+TzNuIJMML1/LS2DwDOGhpYpuHd2vCSf/u3eTe1vaWHjfB94K1C9MBhtfGmhLYIMcVDwYDbXln3v44Kcnqi0CcS9exaXX1uHeATUdLTG8un82vraZB6ZQuuU3pqHRVobIl/zGYgvEZRrKoPBSaXj17zuxYm5k/DJiQRp1IaMs8/Td6XspPB2sv7oGaXyHqK0/g/II4TyQzqI8QPh4k1E8iU2PGQZLmzS8GIh6d+lSj594aKnhZfC1latWiYsuucRp3ZphNUcQFgRH7QSdopwJhtd8UAUNnuE6ryg0/foB9zk+7DDX26dMIdxXjJOSdf9+cG81SiOzl/r6ULmDKkqygooIiTyVI57epPp0/QaBWmp4GRz+PTjlOPpQaWmekBa0+L4gw/rW9AJqAce6Sa3hVb/V91wcevmU8h/0gLMJ6V8axvMthhdAFBzntcv304Y/qdIZlmh/SYaF8Gw6OyOGd+7cufSKznvK6sKboCxZvJjcNiRoUDjsyZMnk0HyCxt7NQQZXgbfKyospAqNfmd0DSSzDy7HCX8woL169xb5eXme8G3QDS9mU/jlBcZs/PjxHj+JQje81wTEgXIyD7vkb2xc1KlzZzKMpl/IwxBpLNEiLS0t9fhNFOx+//79NFBH4T6iunFMQTqwl8Obb77p8esHnbNEdvnaiYUAqHggOCpuIpUQbuAWfqh1KytGZNwesblI9acintjq4YLT0RmzE6ShOG+aa7hZvimv4cTdjwMML4DLfIuWLw9RrTNOXzzjpVqK2OUrnyp/ZOweURXd+jGSFTyP12Z46ZThUcqgmXmCIcdApH7YpQ5lGNXvF3fKN5Sh+bT/AeJEXhCvGaYu507D0t9c8f9fsxtehh4rBj6xwxs/ABMx+KwzxEll/yz68dWCFUxLU28Q9rz/l8XwjgYXpVGGGzNP5E/qE4ODQFKG97VXXxU9evWiyoJWkC64ho3PzaN/4oHdPf/88+JGaXhtYcMYogWXzOIM0w0Gg2BI8XDoIluK3aTRQpgwUPiGoUTlx33EyVPQGGZ4NrCb7du3ky6Q7pi8yPzdJA1vS1u8W7ZsoXQjPDMO6BDlNGPGDHLLsxUOHz4susv8Yf/d30hd9OvXL8Yv0oyByiHRPTeSTZ8J9j98+HAK16aTfg89RNfv+sUvRA9ZHseimwcFtX4ZuiGrOF1DU4FosGwUWprY/i+HCI8KQQKjJFvKdBDl2ALxgxml4rntqAxqkNAMMwhcd7q8IVuqzxWJc6YU0z4BX9XkG/JaJKtY5B9OfD6u7qbgeJW4Y9UB8annC6nlTCdAIA/IEwT5Q17kA6PTG/vER2Vq3wVApa+OFh34Gl75wLptpTsHGgdXAgsxmDl6u8xTiSc/kHOmSf1mFYqHs9UCGdPw6tDzgvm1MMQ9VuyXxmiv+MrL3nBZ/g06e75I/OBV9UBIBHo8O0pPit7o60Yf/ogAnT2zR1y3fJ8oOaEeigCyf/KE1NkzO8W/ovx88t5vlfs2xDobiW6wMYXkxswT+ZP6fInGHVw964gxvJkO/fU3UcB9IhU/RNsBuBxkBPyA1oelHrQJkDFMMG0q/+o3f1dgr1+fwS56/ZUGCTu/AbZWWCrBLeo0R0N5TzQOXWdnGu3O8IYI8Y8E2BE2oj+OLjjw7X+WLcIDJxNvjYdIH0LDGyJEBgB2kltsmIuq281XdmKhgf+oP0/nwg5pFFZodM84QsMbIkRGgNq24sCpahq0+cnsUtUPPE61cG0Glw0xDSbSOWLN24QnROoRGt4QIVoRbPRqGmpFpH90nmk8mZhLG+zQTl1TebZArJE1hVq6mM8aPdUCcYet3baB0PCGCNGKYMPbFLB3bksF08KwYTymXG2MTpcL+3TbFkLDGyJEKyKVhpfnnqIFrLZJzKUlzz1p20y1fLo5Mz9CpB+h4Q0RohXBhreqXhrex95355zy3GNdsoz/cMvzUkeqzXyw3STmy2Ipsh5HaG/bNkLDGyJEBqO15suGSC1CwxsiRIgQrYzQ8IYIESJEKyM0vCFChAjRyggNb4gQIUK0MkLDGyJEiBCtjP8FH2Oh04tPt6AAAAAASUVORK5CYII=" alt="Hurix Digital" style="height:30px;width:auto;"></div>
+      <div class="hero-title">
+        <h1>Employee Attendance &amp; Timesheet Management Tool</h1>
+        <p>Technical Documentation &amp; Live Web Application Proposal for Senior Management</p>
+      </div>
+      <div class="hero-badge">
+        <strong>Platform:</strong> Google Apps Script (V8)<br>
+        <strong>Database:</strong> Google Sheets &amp; Drive<br>
+        <strong>Status:</strong> Developed &amp; Operational
+      </div>
+    </div>
+
+    <div class="callout-primary">
+      <strong>Executive Proposal:</strong> We have already developed an internal <strong>Employee Attendance &amp; Timesheet Management Tool</strong> using Google Apps Script, Google Sheets, and Google Drive. Rather than building a new platform or procuring external SQL infrastructure, the recommendation is to <strong>publish and govern this existing solution as a live web application</strong>&mdash;enabling centralized attendance tracking, clean timesheet enforcement, and real-time workforce visibility across Hurix Digital.
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 4px;">
+      <div class="col-half card">
+        <div class="card-title">1. Project Background &amp; Business Problem Solved</div>
+        <p style="font-size:7.6pt;">Managing daily shift attendance, leave tracking, and billable/non-billable hours across multiple teams (<span class="code">Annotation</span>, <span class="code">Quality</span>, <span class="code">Engineering</span>, <span class="code">Operations</span>) and multi-shift schedules (<strong>General 8h</strong>; <strong>1st / Afternoon / 2nd 7h</strong>) in manual spreadsheets created formula breakage, inconsistent break deductions, delayed tracking of absent/not-clocked-in staff, and direct Sheet access risks.</p>
+      </div>
+      <div class="col-half card">
+        <div class="card-title">2. Core Business Objectives</div>
+        <ul style="font-size:7.6pt; margin-bottom:0;">
+          <li>Account for <strong>100% of active employees</strong> daily across attendance, leaves, Week Offs, and timesheet logs.</li>
+          <li>Standardize production utilization metrics excluding <span class="code">Support</span>, <span class="code">Training</span>, and scheduled off days.</li>
+          <li>Eliminate direct employee edits to raw master Google Sheets via a guided web interface.</li>
+          <li>Deliver real-time visibility and automated Excel/CSV reporting at zero external licensing cost.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>3. Existing Application Overview &amp; Implemented Modules</h2>
+    <p>The tool runs as a unified Single-Page Web Application backed by <span class="code">Code.gs</span>, <span class="code">DriveHandler.gs</span>, and Google Sheets:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:18%;">Module / View</th>
+          <th style="width:26%;">Business Purpose</th>
+          <th style="width:45%;">Implemented Capabilities (Verified in Existing Code)</th>
+          <th style="width:11%;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Authentication &amp; Profile Gateway</strong><br><span class="code">Index.html / Code.gs</span></td>
+          <td>Seamless employee sign-in &amp; active roster validation.</td>
+          <td>Supports Google SSO auto-detection (<span class="code">getInitialAppData</span>) plus Email/Emp ID + Password login (<span class="code">authenticateUserWithPassword</span>), inactive/removed user blocking, and live profile refresh (<span class="code">refreshUserProfile</span>).</td>
+          <td><span class="tag tag-green">Existing</span></td>
+        </tr>
+        <tr>
+          <td><strong>Employee Portal</strong><br><span class="code">UserView.html</span></td>
+          <td>Self-service shift punch, work logging &amp; leave filing.</td>
+          <td>Mandatory shift selection (<span class="code">General</span> 8h; <span class="code">1st/Aft/2nd</span> 7h), live shift duration timer (<span class="code">HH:MM:SS</span>), ms-captured Clock-In/Out, 14-col <strong>multi-entry / multi-project</strong> Work Log form + Min-to-Hr converter, Timeline Visualizer, Leave/Drive proof upload, and parallel-loaded 14-day alert banner.</td>
+          <td><span class="tag tag-green">Existing</span></td>
+        </tr>
+        <tr>
+          <td><strong>Operations &amp; Work Logs Hub</strong><br><span class="code">AdminView.html (Tab 1)</span></td>
+          <td>Centralized workforce visibility &amp; leadership reporting.</td>
+          <td>Day/Week/Month views, <strong>9 KPI cards</strong>, <strong>17-col Executive Summary</strong> with <strong>proportional multi-project HC splitting</strong>, clickable Clock-In/Timesheet pills, <strong>8-control roster filters</strong>, work-log modal, date-aware <span class="code">Edit</span>/<span class="code">WO</span>/<span class="code">HOLIDAY</span>, Project reassignment, and CSVs.</td>
+          <td><span class="tag tag-green">Existing</span></td>
+        </tr>
+        <tr>
+          <td><strong>Admin Control Directory</strong><br><span class="code">AdminView.html (Tab 2)</span></td>
+          <td>Centralized employee master &amp; team administration.</td>
+          <td>Full UI CRUD against <span class="code">User_Master</span> (<span class="code">saveAdminControlEmployee</span>, <span class="code">removeAdminControlEmployee</span>): add/edit/deactivate/reactivate/delete associates, assign Team, Project Manager, Reporting Manager, Role, Work Mode, Default Shift, and Default Client/Project (with optional attendance sync).</td>
+          <td><span class="tag tag-green">Existing</span></td>
+        </tr>
+        <tr>
+          <td><strong>Daily Monitor, Cache &amp; Sync Engine</strong><br><span class="code">Code.gs Engine</span></td>
+          <td>Zero-miss daily reconciliation &amp; fast sheet performance.</td>
+          <td><span class="code">runDailyAttendanceAndTimesheetMonitor</span> reconciles <span class="code">User_Master</span> daily, fills baselines, calculates leave hours idempotently, auto-closes overnight shifts, uses cached directories, batch row writes &amp; safe timezone/Date guards, and syncs <span class="code">Daily_Summary_Records</span>.</td>
+          <td><span class="tag tag-green">Existing</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout-warn">
+      <strong>Exact Current Functionality Boundary (Do Not Overstate):</strong>
+      <strong>(1) Break Tracking:</strong> Manual Pause/Resume break logging has been deprecated and replaced by an automatic <strong>Fixed 1-Hour Daily Break Deduction</strong> (<span class="code">toggleShiftPause</span> is stubbed; <span class="code">&lt;=5.5h</span> partial-leave shifts exempt the 1h deduction).
+      <strong>(2) QC Hours:</strong> Current work logs track 7 activities (<span class="code">Production</span>, <span class="code">Support</span>, <span class="code">Client Meeting</span>, <span class="code">Internal Meeting</span>, <span class="code">Training (Material Go-Through)</span>, <span class="code">Idle</span>, <span class="code">Down Time</span>). Separate <strong>QC Hours</strong> and multi-step <strong>Manager Leave Approvals</strong> are proposed enhancements (Section 11), not yet split in the active code.
+    </div>
+  </div>
+  <div class="page-footer">
+    <span>Hurix Digital &mdash; Attendance &amp; Timesheet Management Tool (Technical Brief &amp; Live Deployment Proposal)</span>
+    <span>Page 1 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2 ==================== -->
+<div class="page">
+  <div class="page-content">
+    <div class="sub-header">
+      <span class="sh-title">System Architecture, Data Model &amp; Employee Workflow</span>
+      <span class="sh-sub">Google Apps Script V8 &bull; Google Sheets &bull; Google Drive</span>
+    </div>
+
+    <h2>4. Application Architecture &amp; Data Flow</h2>
+    <p>The tool uses a serverless 3-tier Google Workspace architecture executing under <span class="code">executeAs: "USER_DEPLOYING"</span> (<span class="code">appsscript.json</span>), isolating spreadsheets from end-user direct edits while maintaining real-time synchronization.</p>
+
+    <div class="svg-box">
+      <svg viewBox="0 0 760 132" width="100%" height="122" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0082c8"/>
+          </marker>
+        </defs>
+        <!-- Layer 1: Browser UI -->
+        <rect x="6" y="14" width="165" height="104" rx="6" fill="#eff6ff" stroke="#0082c8" stroke-width="1.5"/>
+        <text x="88" y="30" text-anchor="middle" font-size="9.5" font-weight="700" fill="#004b75">1. Presentation Layer</text>
+        <text x="88" y="45" text-anchor="middle" font-size="8" fill="#1e293b">HTML5 + Bootstrap 5 SPA</text>
+        <rect x="16" y="54" width="145" height="17" rx="3" fill="#fff" stroke="#bfdbfe"/>
+        <text x="88" y="65" text-anchor="middle" font-size="7.6" fill="#0f172a">Index.html (Auth, API, Filters)</text>
+        <rect x="16" y="74" width="145" height="17" rx="3" fill="#fff" stroke="#bfdbfe"/>
+        <text x="88" y="85" text-anchor="middle" font-size="7.6" fill="#0f172a">UserView.html (Employee Portal)</text>
+        <rect x="16" y="94" width="145" height="17" rx="3" fill="#fff" stroke="#bfdbfe"/>
+        <text x="88" y="105" text-anchor="middle" font-size="7.6" fill="#0f172a">AdminView.html (KPIs &amp; Admin Control)</text>
+
+        <!-- Arrow 1 -> 2 -->
+        <line x1="172" y1="66" x2="212" y2="66" stroke="#0082c8" stroke-width="1.6" marker-end="url(#arr)"/>
+        <text x="192" y="57" text-anchor="middle" font-size="6.8" fill="#475569">google.script</text>
+        <text x="192" y="79" text-anchor="middle" font-size="6.8" fill="#475569">.run RPC</text>
+
+        <!-- Layer 2: Backend -->
+        <rect x="215" y="14" width="212" height="104" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+        <text x="321" y="30" text-anchor="middle" font-size="9.5" font-weight="700" fill="#166534">2. Apps Script Backend (V8)</text>
+        <rect x="225" y="38" width="192" height="22" rx="3" fill="#fff" stroke="#bbf7d0"/>
+        <text x="321" y="48" text-anchor="middle" font-size="7.5" font-weight="600" fill="#0f172a">Code.gs Core Services (Auth, Shift, Logs)</text>
+        <text x="321" y="57" text-anchor="middle" font-size="6.8" fill="#475569">LockService + CacheService (Dir, ID &amp; Client)</text>
+        <rect x="225" y="64" width="192" height="22" rx="3" fill="#fff" stroke="#bbf7d0"/>
+        <text x="321" y="74" text-anchor="middle" font-size="7.5" font-weight="600" fill="#0f172a">Analytics, Leave &amp; Monitor Engines</text>
+        <text x="321" y="83" text-anchor="middle" font-size="6.8" fill="#475569">17-Col Prop. HC + Batch Writes + Schema Gate</text>
+        <rect x="225" y="90" width="192" height="22" rx="3" fill="#fff" stroke="#bbf7d0"/>
+        <text x="321" y="100" text-anchor="middle" font-size="7.5" font-weight="600" fill="#0f172a">DriveHandler.gs + 3 Automated Triggers</text>
+        <text x="321" y="109" text-anchor="middle" font-size="6.8" fill="#475569">onChange Sync | 1 AM Auto-Close | 9 AM Monitor</text>
+
+        <!-- Arrow 2 -> 3 -->
+        <line x1="428" y1="42" x2="465" y2="34" stroke="#0082c8" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="428" y1="68" x2="465" y2="68" stroke="#0082c8" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="428" y1="96" x2="465" y2="104" stroke="#0082c8" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Layer 3: Google Workspace Storage -->
+        <rect x="468" y="8" width="286" height="50" rx="5" fill="#fffbeb" stroke="#d97706" stroke-width="1.3"/>
+        <text x="611" y="21" text-anchor="middle" font-size="8.6" font-weight="700" fill="#92400e">3A. Master Google Sheet (Operational DB)</text>
+        <text x="611" y="34" text-anchor="middle" font-size="7.3" fill="#1e293b">User_Master | Attendance_Shift_Logs | Client_Project_Master</text>
+        <text x="611" y="47" text-anchor="middle" font-size="7.3" fill="#1e293b">Project_Task_Logs (14-Col Clean Schema) | Break_Logs (Legacy Tab)</text>
+
+        <rect x="468" y="63" width="286" height="27" rx="5" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
+        <text x="611" y="75" text-anchor="middle" font-size="8.2" font-weight="700" fill="#334155">3B. External Summary Sheet (Daily_Summary_Records)</text>
+        <text x="611" y="85" text-anchor="middle" font-size="7.1" fill="#475569">Idempotent Date + Emp_ID Upserts (Non-Destructive Historical Store)</text>
+
+        <rect x="468" y="95" width="286" height="29" rx="5" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+        <text x="611" y="107" text-anchor="middle" font-size="8.2" font-weight="700" fill="#5b21b6">3C. Google Drive Shared Proof Folder</text>
+        <text x="611" y="118" text-anchor="middle" font-size="7.1" fill="#475569">Stores Leave / Permission / Clock-Out Supporting Attachments</text>
+      </svg>
+    </div>
+
+    <h2>5. Complete Daily Employee Workflow (Supported End-to-End Flow)</h2>
+    <div class="svg-box" style="margin-bottom:4px;">
+      <svg viewBox="0 0 760 54" width="100%" height="52" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#004b75"/></marker></defs>
+        <g font-size="7.1" text-anchor="middle">
+          <rect x="2" y="6" width="94" height="40" rx="5" fill="#eff6ff" stroke="#0082c8"/><text x="49" y="21" font-weight="700" fill="#004b75">1. Access &amp; Auth</text><text x="49" y="32" fill="#334155">Web URL / SSO or</text><text x="49" y="41" fill="#334155">Emp ID + Password</text>
+          <line x1="97" y1="26" x2="108" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="110" y="6" width="96" height="40" rx="5" fill="#eff6ff" stroke="#0082c8"/><text x="158" y="21" font-weight="700" fill="#004b75">2. Shift Selection</text><text x="158" y="32" fill="#334155">General (8h) or</text><text x="158" y="41" fill="#334155">1st / Aft / 2nd (7h)</text>
+          <line x1="207" y1="26" x2="218" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="220" y="6" width="96" height="40" rx="5" fill="#dcfce7" stroke="#16a34a"/><text x="268" y="21" font-weight="700" fill="#166534">3. Clock In</text><text x="268" y="32" fill="#334155">ms Timestamp +</text><text x="268" y="41" fill="#334155">OPEN / Present Row</text>
+          <line x1="317" y1="26" x2="328" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="330" y="6" width="106" height="40" rx="5" fill="#eff6ff" stroke="#0082c8"/><text x="383" y="21" font-weight="700" fill="#004b75">4. Work Logging</text><text x="383" y="32" fill="#334155">Multi-Project Entries</text><text x="383" y="41" fill="#334155">7 Activities &amp; Hours</text>
+          <line x1="437" y1="26" x2="448" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="450" y="6" width="98" height="40" rx="5" fill="#fef3c7" stroke="#d97706"/><text x="499" y="21" font-weight="700" fill="#92400e">5. Leave / Proof</text><text x="499" y="32" fill="#334155">PL / UL / HL / Perm</text><text x="499" y="41" fill="#334155">+ Drive Proof File</text>
+          <line x1="549" y1="26" x2="560" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="562" y="6" width="94" height="40" rx="5" fill="#fee2e2" stroke="#dc2626"/><text x="609" y="21" font-weight="700" fill="#991b1b">6. Clock Out</text><text x="609" y="32" fill="#334155">Auto -1h Break &amp;</text><text x="609" y="41" fill="#334155">Net Shift Hrs Calc</text>
+          <line x1="657" y1="26" x2="668" y2="26" stroke="#004b75" marker-end="url(#a2)"/>
+          <rect x="670" y="6" width="88" height="40" rx="5" fill="#f0fdf4" stroke="#16a34a"/><text x="714" y="21" font-weight="700" fill="#166534">7. Sync &amp; Report</text><text x="714" y="32" fill="#334155">Master Sheets +</text><text x="714" y="41" fill="#334155">Manager Dashboard</text>
+        </g>
+      </svg>
+    </div>
+
+    <ul>
+      <li><strong>Clock-In &amp; Shift Recording:</strong> Searches tail rows bottom-up (<span class="code">getAttendanceTailData</span>) and upgrades any pre-created <span class="code">NOT_CLOCKED_IN</span> daily baseline row in place with <span class="code">HH:mm:ss.SSS</span> start time, eliminating duplicate same-day rows.</li>
+      <li><strong>Multi-Project Timesheet &amp; Idle Entry:</strong> Selecting a Project auto-populates its Client from <span class="code">Client_Project_Master</span>. Staff can submit <strong>multiple entries/day</strong> across projects/activities (with Min-to-Hr converter); entry #1 upgrades any empty/leave baseline row in place while entry #2+ writes cleanly after the last content row (<span class="code">writeRowAtLastContent</span>), ignoring trailing blanks.</li>
+      <li><strong>Automatic Hours &amp; Break Calculation:</strong> On Clock Out, <span class="code">Net Shift Hrs = max(0, Gross Hrs &minus; 1.0h)</span> (0h break deducted on partial-leave shifts <span class="code">&lt;=5.5h</span>), and <span class="code">Shrinkage = Permission Hrs + Break Hrs</span>. Overnight unclosed shifts are auto-closed daily at 1&ndash;2 AM.</li>
+      <li><strong>Missing Timesheet Scanner:</strong> <span class="code">getMissingTimesheetDates</span> checks the prior 14 weekdays from <span class="code">2026-08-01</span> and alerts staff to back-fill missed dates via the Leave/Permission modal.</li>
+    </ul>
+
+    <h2>6. Google Sheets Backend Schema &amp; Automation Logic</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:21%;">Google Sheet Tab / Asset</th>
+          <th style="width:52%;">Active Columns / Schema Structure</th>
+          <th style="width:27%;">Sync &amp; Integrity Mechanism</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="code">User_Master</span></td>
+          <td><span class="code">emp_id</span>, <span class="code">email</span>, <span class="code">password</span>, <span class="code">emp_name</span>, <span class="code">default_client</span>, <span class="code">default_project</span>, <span class="code">app_role</span>, <span class="code">is_active</span>, <span class="code">team</span>, <span class="code">work_mode</span>, <span class="code">job_designation</span>, <span class="code">reporting_manager</span>, <span class="code">project_manager</span> (+ optional <span class="code">default_shift</span> / <span class="code">working_hours</span>).</td>
+          <td>Deduplicates rows by <span class="code">emp_id</span>; cached via <span class="code">u_dir_active_v1</span> (120s TTL) &amp; cleared automatically on writes/<span class="code">onChange</span>.</td>
+        </tr>
+        <tr>
+          <td><span class="code">Attendance_Shift_Logs</span></td>
+          <td>19 fields: <span class="code">log_id</span>, <span class="code">date</span>, <span class="code">emp_id</span>, <span class="code">emp_name</span>, <span class="code">attendance_status</span>, <span class="code">permission_hours</span>, <span class="code">shift_start_time</span>, <span class="code">shift_end_time</span>, <span class="code">total_shift_hours</span>, <span class="code">shrinkage_hours</span>, <span class="code">proof_url</span>, <span class="code">shift_status</span>, <span class="code">created_at</span>, <span class="code">total_break_minutes</span>, <span class="code">active_client</span>, <span class="code">active_project</span>, <span class="code">shift_type</span>, <span class="code">leave_hours</span>, <span class="code">user_remarks</span>.</td>
+          <td>Batch row <span class="code">setValues</span> writes, in-memory schema gating, safe TZ/Date guards &amp; idempotent leave calculation.</td>
+        </tr>
+        <tr>
+          <td><span class="code">Project_Task_Logs</span><br><span class="tag tag-blue">14-Col Clean Schema</span></td>
+          <td><span class="code">task_log_id</span>, <span class="code">log_id</span>, <span class="code">date</span>, <span class="code">emp_id</span>, <span class="code">emp_name</span>, <span class="code">email</span>, <span class="code">active_client</span>, <span class="code">active_project</span>, <span class="code">activity_type</span>, <span class="code">actual_worked_hours</span>, <span class="code">attendance_status</span>, <span class="code">leave_hours</span>, <span class="code">user_remarks</span>, <span class="code">created_at</span>.</td>
+          <td>Supports multiple entries/day per resource; syncs <span class="code">leave_hours</span> on row 1 only; splits summary HC proportionally.</td>
+        </tr>
+        <tr>
+          <td><span class="code">Client_Project_Master</span> &amp; <span class="code">Daily_Summary_Records</span></td>
+          <td>Catalog: <span class="code">client_name</span>, <span class="code">project_name</span>, <span class="code">activity_type</span>, <span class="code">is_billable</span>, <span class="code">is_active</span>. External Summary stores normalized daily metrics per (<span class="code">date</span>, <span class="code">emp_id</span>).</td>
+          <td><span class="code">cm_master_v1</span> cache cleared on update/insert; batch summary upserts use normalized headers without full wipes.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="page-footer">
+    <span>Hurix Digital &mdash; Attendance &amp; Timesheet Management Tool (Technical Brief &amp; Live Deployment Proposal)</span>
+    <span>Page 2 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 3 ==================== -->
+<div class="page">
+  <div class="page-content">
+    <div class="sub-header">
+      <span class="sh-title">Management Dashboard, Business KPIs &amp; Operational Value</span>
+      <span class="sh-sub">Day / Week / Month Analytics &bull; Scenario Filtering &bull; CSV Reporting</span>
+    </div>
+
+    <h2>7. Management Dashboard &amp; Supported Business KPIs</h2>
+    <p>Management monitors workforce attendance, utilization, and timesheet compliance via the <strong>Operations &amp; Work Logs</strong> hub (<span class="code">getAdminDashboardData</span>). Clicking any KPI card or monitoring pill filters the associate roster dynamically without altering aggregate metrics.</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:21%;">KPI / Metric View</th>
+          <th style="width:45%;">Calculation Logic &amp; Data Scope (Verified)</th>
+          <th style="width:34%;">Operational Decision Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Total Staff / Active In / Not Clocked In</strong></td>
+          <td>Total deduplicated active <span class="code">User_Master</span> staff; Active/In counts <span class="code">OPEN</span> / <span class="code">CLOSED</span> / <span class="code">AUTO_CLOSED</span> / <span class="code">Present</span>; Not Clocked In identifies active scheduled staff without punch or full-day leave/off.</td>
+          <td>Instant morning attendance audit to identify missing resources by team, shift, or manager.</td>
+        </tr>
+        <tr>
+          <td><strong>2. Staff On Leave &amp; Leave Hours</strong></td>
+          <td>Distinct staff on leave + total <span class="code">leave_hours</span> across <span class="code">PL</span>, <span class="code">UL</span>, <span class="code">SL</span>, <span class="code">CL</span>, <span class="code">EL</span>, <span class="code">HL</span>, and <span class="code">PERMISSION</span>. Partial approved leave hours are excluded from missing-hours penalties.</td>
+          <td>Separates approved shrinkage from absenteeism; monitors planned vs. unplanned leave trends.</td>
+        </tr>
+        <tr>
+          <td><strong>3. Clock-In Monitoring Scenarios</strong></td>
+          <td>4 live clickable pills: <strong>Clocked In</strong>, <strong>Not Clocked In</strong>, <strong>In &ndash; Not Out</strong> (<span class="code">CLOCKED_IN_OPEN</span>), and <strong>Completed</strong> (<span class="code">CLOSED</span> / <span class="code">AUTO_CLOSED</span>).</td>
+          <td>Flags staff who started shifts but forgot to clock out, preventing overstated shift lengths.</td>
+        </tr>
+        <tr>
+          <td><strong>4. Timesheet Monitoring Scenarios</strong></td>
+          <td>3 live clickable pills evaluating real entries against <span class="code">Required Hrs = max(0, Applicable &minus; Leave)</span>: <strong>Submitted</strong> (&ge; target &minus; 0.25h), <strong>Incomplete</strong> (&lt; target or missing fields), <strong>Not Submitted</strong> (0 work entries; blank baseline rows included cleanly).</td>
+          <td>Ensures 100% daily timesheet accountability before payroll/billing cutoffs.</td>
+        </tr>
+        <tr>
+          <td><strong>5. Net Shift Hrs &amp; Avail Prod Hrs</strong></td>
+          <td>Net Shift deducts 1h daily break (<span class="code">&gt;5.5h</span>). Available Prod Hrs = <span class="code">Avg Prod HC &times; Applicable Shift Hrs (8h / 7h) &times; Calendar Days</span> (excludes <span class="code">Support</span>, <span class="code">Training</span>, <span class="code">WO</span>, <span class="code">HOLIDAY</span>; 0-login days remain in calendar divisor).</td>
+          <td>Establishes an auditable production capacity baseline per client, project, and period.</td>
+        </tr>
+        <tr>
+          <td><strong>6. Active Prod Hrs &amp; Prod Util %</strong></td>
+          <td>Active Prod Hrs sums <span class="code">activity_type === 'Production'</span>. <span class="code">Prod Util % = (Active Prod Hrs / Avail Prod Hrs) &times; 100</span>.</td>
+          <td>Core operational KPI comparing productive client delivery against paid capacity.</td>
+        </tr>
+        <tr>
+          <td><strong>7. Non-Prod Time (<span class="code">Idle</span>, <span class="code">Down Time</span>, <span class="code">Train</span>, <span class="code">Meet</span>)</strong></td>
+          <td>Sums <span class="code">Client Meeting</span>, <span class="code">Internal Meeting</span>, <span class="code">Training</span>, <span class="code">Idle</span>, and <span class="code">Down Time</span> individually in the 17-column Summary and CSV, and combined on the Non-Prod KPI card.</td>
+          <td>Pinpoints idle bench time and technical downtime so leads can reallocate staff to active client projects.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="grid-2" style="margin-bottom:4px;">
+      <div class="col-half card">
+        <div class="card-title">17-Column Executive Summary &amp; Dynamic Filters</div>
+        <ul style="font-size:7.45pt; margin-bottom:0;">
+          <li><strong>Executive Summary Table:</strong> Groups Month &times; Project across 17 columns (<span class="code">Days</span>, <span class="code">Prod/Present/Leave/Support HC</span>, <span class="code">Avail/Active Prod Hrs</span>, <span class="code">Training</span>, <span class="code">Idle</span>, <span class="code">Down Time</span>, <span class="code">Meeting</span>, <span class="code">Leave</span>, <span class="code">Deficit/Surplus</span>, <span class="code">Util/Non-Prod %</span>) with <strong>proportional multi-project HC splitting</strong> so cross-project work never double-counts headcount.</li>
+          <li><strong>8-Control Roster Filtering:</strong> Combine Search, Clock-In, Clock-Out, Team, Role, Attendance, Timesheet Status, and lightweight Date lookup (<span class="code">_rosterOnly</span> skips summary math); date-aware <span class="code">Edit</span>/<span class="code">WO</span>/<span class="code">HOL</span> target the viewed date.</li>
+          <li><strong>Dual Exports:</strong> 1-click <strong>Summary CSV</strong> (17 cols) and <strong>Consolidated Roster CSV</strong> (25 cols, with activity splits &amp; missing hrs).</li>
+        </ul>
+      </div>
+      <div class="col-half card">
+        <div class="card-title">Coverage Status on Requested Metrics</div>
+        <table style="margin:2px 0 0 0; font-size:7.2pt;">
+          <tr><td>Headcount, Present/Absent, Leave &amp; Leave Hrs</td><td><span class="tag tag-green">Supported</span></td></tr>
+          <tr><td>Clock-In / Clock-Out &amp; Timesheet States</td><td><span class="tag tag-green">Supported</span></td></tr>
+          <tr><td>Total Working, Production, Idle, Down Time Hrs</td><td><span class="tag tag-green">Supported</span></td></tr>
+          <tr><td>Team-Wise &amp; Employee-Wise Utilization</td><td><span class="tag tag-green">Supported</span></td></tr>
+          <tr><td><strong>Separate QC Hours Category</strong> *(currently inside Prod/Support)*</td><td><span class="tag tag-amber">Proposed</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <h2>8. Business Benefits for Senior Management</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:27%;">Operational Benefit</th>
+          <th style="width:73%;">Tangible Impact Delivered by Existing Solution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Centralized Tracking &amp; Accuracy</strong></td>
+          <td>Replaces fragmented trackers with one Web App backed by structured Sheets, mandatory shift benchmarks, fixed 1h break logic, and clean 14-column timesheet capture.</td>
+        </tr>
+        <tr>
+          <td><strong>Zero Unaccounted Employees</strong></td>
+          <td>Daily Master Sync reconciles active headcount automatically and keeps unsubmitted / leave / Week Off associates visible in monitoring views.</td>
+        </tr>
+        <tr>
+          <td><strong>Faster Reporting &amp; Zero Double-Counting</strong></td>
+          <td>Eliminates manual Excel summary preparation via automated Day/Week/Month calculations, idempotent leave hours, and instant 17-column / 25-column CSV downloads.</td>
+        </tr>
+        <tr>
+          <td><strong>Proactive Resource Allocation</strong></td>
+          <td>Highlights <span class="code">Idle</span> / <span class="code">Down Time</span> bottlenecks and lets admins update employee Teams, Project Managers, and Default Client/Project assignments directly in Admin Control.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="page-footer">
+    <span>Hurix Digital &mdash; Attendance &amp; Timesheet Management Tool (Technical Brief &amp; Live Deployment Proposal)</span>
+    <span>Page 3 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 4 ==================== -->
+<div class="page">
+  <div class="page-content">
+    <div class="sub-header">
+      <span class="sh-title">Live Web Deployment, Security Governance, Limitations &amp; Roadmap</span>
+      <span class="sh-sub">Google Apps Script Web App &bull; Risk Mitigation &bull; Zero-Rebuild Evolution</span>
+    </div>
+
+    <h2>9. Live Website Deployment Recommendation (No New DB Required)</h2>
+    <p>Publishing directly through <strong>Google Apps Script Web App Deployment</strong> makes the existing tool live for all employees over HTTPS with zero database migration. Wrap the <span class="code">/exec</span> URL inside a corporate <strong>Google Site</strong> or intranet bookmark (already supported by <span class="code">XFrameOptionsMode.ALLOWALL</span>).</p>
+
+    <div class="grid-2" style="margin-bottom:4px;">
+      <div class="col-half">
+        <table style="margin:0;">
+          <thead><tr><th style="width:30%;">Deployment Parameter</th><th>Recommended Setting &amp; Impact</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Execute As</strong></td><td><span class="code">Me (USER_DEPLOYING)</span> under a shared IT/Admin Workspace service account so staff never need Sheet edit access.</td></tr>
+            <tr><td><strong>Who Has Access</strong></td><td><strong>Option A (Preferred):</strong> <span class="code">Anyone within Domain</span> (enforces company Google login + reliable SSO).<br><strong>Option B:</strong> <span class="code">Anyone</span> (if non-Workspace contractors log in via Password; <em>requires session token hardening first</em>).</td></tr>
+            <tr><td><strong>Workspace Admin Setup</strong></td><td>Enable Apps Script service for user OUs; approve Drive/Sheets/UserInfo OAuth scopes; authorize 3 installable triggers under the service account; place Sheets &amp; Proof Folder in a shared IT Drive.</td></tr>
+            <tr><td><strong>Quotas &amp; Concurrency</strong></td><td>V8 limit is 6 min/execution &amp; ~30 concurrent runs/user. Directory/Client <span class="code">CacheService</span>, <span class="code">_rosterOnly</span> queries, batch writes, parallel dashboard loads &amp; <span class="code">LockService</span> already optimize 80+ staff concurrency.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col-half">
+        <table style="margin:0;">
+          <thead><tr><th style="width:32%;">Security Area</th><th>Existing Control vs. Required Pre-Rollout Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Sheet Isolation</strong></td><td><span class="tag tag-green">Existing</span> Users never touch raw Google Sheets; all writes go through validated server endpoints.</td></tr>
+            <tr><td><strong>XSS &amp; Field Stripping</strong></td><td><span class="tag tag-green">Existing</span> <span class="code">stripSensitiveUserFields</span> removes passwords; <span class="code">escapeHtml</span>/<span class="code">Attr</span> guard <span class="code">70</span> UI outputs (incl. <span class="code">proof_url</span> &amp; banners).</td></tr>
+            <tr><td><strong>Session / Admin Auth</strong></td><td><span class="tag tag-red">Gap</span> Currently trusts client <span class="code">caller_emp_id</span> if <span class="code">getActiveUser()</span> is empty. <strong>Fix:</strong> Server-signed session tokens in <span class="code">CacheService</span>.</td></tr>
+            <tr><td><strong>Password Storage</strong></td><td><span class="tag tag-red">Gap</span> Plaintext passwords in <span class="code">User_Master</span>. <strong>Fix:</strong> Salted SHA-256 hashes (<span class="code">password_hash</span>).</td></tr>
+            <tr><td><strong>Drive &amp; Audit Trail</strong></td><td><span class="tag tag-red">Gap</span> <span class="code">DriveHandler.gs</span> sets <span class="code">ANYONE_WITH_LINK</span> &amp; no audit sheet. <strong>Fix:</strong> Restrict to <span class="code">DOMAIN_WITH_LINK</span> + add <span class="code">Audit_Log</span> tab.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h2>10. Current Technical Limitations (Honest Assessment)</h2>
+    <ul style="font-size:7.65pt;">
+      <li><strong>Full-Sheet Scans at Multi-Year Scale (<span class="code">getDataRange()</span> 55x; <span class="code">flush()</span> 32x):</strong> While <span class="code">User_Master</span> &amp; <span class="code">Client_Master</span> now use <span class="code">CacheService</span> and <span class="code">getResourceRosterForDate</span> skips summary math, attendance/task sheets still load full ranges; quarterly archiving (<span class="code">&gt;90d</span>) is needed above 10k+ rows.</li>
+      <li><strong>Lock Serialization &amp; Blocking Alerts:</strong> A single global <span class="code">LockService</span> queues simultaneous peak punches. Dead UI code and ~52 orphaned DOM IDs were cleaned (<span class="code">Index.html</span> now has 0 missing IDs), though 48 <span class="code">alert()</span> popups remain.</li>
+      <li><strong>Workflow &amp; Reporting Gaps:</strong> Employee leave submissions mark <span class="code">LEAVE_CLOSED</span> directly without manager approval; <span class="code">QC</span> hours are not separated; no automated Email/Chat alerts for missed clock-ins/outs; associates cannot yet pick past dates inside <span class="code">Log Work Activity</span>; no <span class="code">Holidays_Master</span> calendar.</li>
+    </ul>
+
+    <h2>11. Non-Disruptive Enhancement &amp; Deployment Roadmap</h2>
+    <div class="svg-box" style="margin:2px 0 4px 0; padding:3px;">
+      <svg viewBox="0 0 760 36" width="100%" height="34" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+        <g font-size="7.4" text-anchor="middle" font-weight="700">
+          <polygon points="4,4 180,4 192,18 180,32 4,32" fill="#004b75"/><text x="93" y="16" fill="#fff">Phase 1 (Wk 1-2): Security &amp;</text><text x="93" y="26" fill="#dbeafe" font-weight="400">Token Auth + Live Web Launch</text>
+          <polygon points="186,4 370,4 382,18 370,32 186,32 198,18" fill="#0082c8"/><text x="282" y="16" fill="#fff">Phase 2 (Wk 3): UX &amp; Archive</text><text x="282" y="26" fill="#dbeafe" font-weight="400">Toasts, Back-Date Logs, 90d Archive</text>
+          <polygon points="376,4 560,4 572,18 560,32 376,32 388,18" fill="#0d9488"/><text x="472" y="16" fill="#fff">Phase 3 (Wk 4-5): Automation</text><text x="472" y="26" fill="#ccfbf1" font-weight="400">Alerts, Approvals &amp; Audit Log</text>
+          <polygon points="566,4 756,4 756,32 566,32 578,18" fill="#4f46e5"/><text x="662" y="16" fill="#fff">Phase 4 (Wk 6+): Analytics</text><text x="662" y="26" fill="#e0e7ff" font-weight="400">QC Split, TL Scope, Modular Split</text>
+        </g>
+      </svg>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:14%;">Phase</th>
+          <th style="width:52%;">Key Deliverables (Layered Without Rebuilding Existing Tool)</th>
+          <th style="width:34%;">Management Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 1</strong><br>Security &amp; Live Launch</td>
+          <td>Move Sheets/Drive to IT service account; enforce server session tokens &amp; SHA-256 password hashes; set Drive proofs to <span class="code">DOMAIN_WITH_LINK</span>; deploy New Version via <span class="code">Anyone within Domain</span> (or token-secured portal URL); pilot 1 team.</td>
+          <td>Enterprise-safe live website accessible via company portal URL with zero local setup.</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2</strong><br>UX &amp; 90d Archive</td>
+          <td><em>(Caching, batch writes, parallel load &amp; dead-code cleanup already completed.)</em> Next: replace 48 <span class="code">alert()</span> popups with non-blocking toasts; add mobile card views, User Work Log date picker, &amp; quarterly <span class="code">Archive_YYYY_Q#</span> archival.</td>
+          <td>Sub-2-second response even after years of logs and higher mobile associate compliance.</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 3</strong><br>Alerts &amp; Governance</td>
+          <td>Add scheduled Email / Google Chat missing clock-in, missing clock-out &amp; daily EOD summary alerts; add Manager Leave Approval queue (<span class="code">Pending/Approved/Rejected</span>), <span class="code">Holidays_Master</span>, and <span class="code">Audit_Log</span>.</td>
+          <td>Zero manual follow-ups, controlled leave governance, and complete change traceability.</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 4</strong><br>QC Split &amp; Scale</td>
+          <td>Add dedicated <strong>QC</strong> activity category &amp; utilization charts; Team/PM-scoped Lead dashboards; split monolithic <span class="code">Code.gs</span> (7,021L) &amp; <span class="code">Index.html</span> (5,604L) into logical service files.</td>
+          <td>Production vs. QC insights, role-scoped lead views, and easier long-term maintenance.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout-primary" style="margin-bottom:0; padding:5px 9px;">
+      <strong>12. Management Conclusion &amp; Approval Request:</strong> The Hurix Digital Attendance &amp; Timesheet Management Tool is already developed, tested, and aligned to our shift and utilization rules. Approving <strong>Phase 1 deployment under a Workspace service account with security hardening</strong> lets management go live quickly with centralized attendance governance, accurate timesheets, and real-time operational visibility at minimal cost.
+    </div>
+  </div>
+  <div class="page-footer">
+    <span>Hurix Digital &mdash; Attendance &amp; Timesheet Management Tool (Technical Brief &amp; Live Deployment Proposal)</span>
+    <span>Page 4 of 4</span>
+  </div>
+</div>
+
+</body>
+</html>
